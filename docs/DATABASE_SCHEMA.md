@@ -1,0 +1,323 @@
+# MyMoneyTrackingBot — Database Schema
+
+**Database:** PostgreSQL 16  
+**Driver:** Npgsql  
+**Migrations:** DbUp — scripts applied at startup from `src/MyMoneyTrackingBot.Infrastructure/Migrations/`
+
+---
+
+## Table of Contents
+
+1. [Entity Relationship Overview](#entity-relationship-overview)
+2. [Tables](#tables)
+   - [users](#users)
+   - [chats](#chats)
+   - [budgets](#budgets)
+   - [budget_members](#budget_members)
+   - [categories](#categories)
+   - [purchases](#purchases)
+3. [Indexes](#indexes)
+4. [Constraints Summary](#constraints-summary)
+5. [Seed Data](#seed-data)
+6. [Migration Scripts](#migration-scripts)
+7. [Design Notes](#design-notes)
+
+---
+
+## Entity Relationship Overview
+
+```
+users ──────────────────────────────────────────────┐
+  │                                                  │
+  │  1:N (owner)                                     │ N:M (via budget_members)
+  ▼                                                  ▼
+budgets ◄────────────── budget_members ─────────► users
+  │
+  │ 1:N
+  ▼
+purchases ──► users    (who recorded it)
+          ──► chats    (where it was recorded)
+          ──► categories (what it was classified as)
+
+categories
+  ├── system categories  (budget_id IS NULL, is_system = true)
+  └── budget-specific    (budget_id IS NOT NULL, is_system = false)
+```
+
+---
+
+## Tables
+
+### `users`
+
+Stores every Telegram user who has ever interacted with the bot.
+
+```sql
+CREATE TABLE users (
+    id                 UUID        PRIMARY KEY         DEFAULT gen_random_uuid(),
+    telegram_user_id   BIGINT      UNIQUE NOT NULL,
+    telegram_username  TEXT,
+    personal_chat_id   BIGINT      UNIQUE,
+    created_at         TIMESTAMPTZ NOT NULL            DEFAULT now()
+);
+```
+
+| Column | Type | Nullable | Description |
+|---|---|---|---|
+| `id` | `UUID` | No | Internal primary key |
+| `telegram_user_id` | `BIGINT` | No | Telegram's own numeric user ID. Globally unique in Telegram. |
+| `telegram_username` | `TEXT` | Yes | Telegram `@username` — may be absent; updated on each interaction |
+| `personal_chat_id` | `BIGINT` | Yes | ID of the 1-on-1 private chat between this user and the bot. `NULL` until the user sends a direct message to the bot. Used for proactive notifications. |
+| `created_at` | `TIMESTAMPTZ` | No | UTC timestamp of first interaction |
+
+**Notes:**
+- `personal_chat_id` is populated on the first private-chat message and kept up to date via `POST /users/ensure`.
+- A stub record (only `telegram_user_id` set, everything else `NULL`) is created when a user is invited to a budget before they have ever messaged the bot.
+
+---
+
+### `chats`
+
+Represents a Telegram chat (private or group) where purchases have been recorded.
+
+```sql
+CREATE TABLE chats (
+    id               UUID        PRIMARY KEY     DEFAULT gen_random_uuid(),
+    telegram_chat_id BIGINT      UNIQUE NOT NULL,
+    is_group         BOOLEAN     NOT NULL        DEFAULT false,
+    title            TEXT
+);
+```
+
+| Column | Type | Nullable | Description |
+|---|---|---|---|
+| `id` | `UUID` | No | Internal primary key |
+| `telegram_chat_id` | `BIGINT` | No | Telegram's chat ID. Negative for groups/supergroups; positive for private chats. |
+| `is_group` | `BOOLEAN` | No | `true` for group and supergroup chats, `false` for private |
+| `title` | `TEXT` | Yes | Group/channel title; `NULL` for private chats |
+
+**Notes:**
+- A chat row is upserted the first time any message arrives from that chat.
+- `telegram_chat_id` is the lookup key when resolving a `MessageReference` during reply-based delete.
+
+---
+
+### `budgets`
+
+The central grouping unit. Every purchase belongs to exactly one budget. Budgets have a single base currency — all purchases under a budget are denominated in that currency.
+
+```sql
+CREATE TABLE budgets (
+    id         UUID        PRIMARY KEY     DEFAULT gen_random_uuid(),
+    name       TEXT        NOT NULL,
+    owner_id   UUID        NOT NULL        REFERENCES users(id),
+    currency   CHAR(3)     NOT NULL        DEFAULT 'USD',
+    created_at TIMESTAMPTZ NOT NULL        DEFAULT now()
+);
+```
+
+| Column | Type | Nullable | Description |
+|---|---|---|---|
+| `id` | `UUID` | No | Internal primary key |
+| `name` | `TEXT` | No | Human-readable budget name (e.g. `"Personal"`, `"Family"`) |
+| `owner_id` | `UUID` | No | FK → `users.id` — the user who created the budget |
+| `currency` | `CHAR(3)` | No | ISO 4217 currency code (e.g. `USD`, `EUR`, `GBP`) |
+| `created_at` | `TIMESTAMPTZ` | No | UTC creation timestamp |
+
+**Notes:**
+- A personal budget named `"Personal"` in `USD` is auto-created for a user on their first purchase.
+- The owner is automatically added to `budget_members` with `role = 'owner'` when the budget is created.
+
+---
+
+### `budget_members`
+
+Join table between budgets and users. Records who has access to each budget and in what role.
+
+```sql
+CREATE TABLE budget_members (
+    budget_id UUID        NOT NULL     REFERENCES budgets(id),
+    user_id   UUID        NOT NULL     REFERENCES users(id),
+    role      TEXT        NOT NULL     CHECK (role IN ('owner', 'contributor')),
+    joined_at TIMESTAMPTZ NOT NULL     DEFAULT now(),
+    PRIMARY KEY (budget_id, user_id)
+);
+```
+
+| Column | Type | Nullable | Description |
+|---|---|---|---|
+| `budget_id` | `UUID` | No | FK → `budgets.id` |
+| `user_id` | `UUID` | No | FK → `users.id` |
+| `role` | `TEXT` | No | `'owner'` or `'contributor'`. Only the owner can invite others or delete the budget. |
+| `joined_at` | `TIMESTAMPTZ` | No | UTC timestamp when the user was added |
+
+**Notes:**
+- Composite primary key `(budget_id, user_id)` enforces uniqueness.
+- All members of a budget (regardless of role) can record and delete purchases within that budget.
+
+---
+
+### `categories`
+
+Purchase categories used for labelling and summarisation. Supports a two-level hierarchy: system-wide base categories and optional budget-specific overrides.
+
+```sql
+CREATE TABLE categories (
+    id         UUID        PRIMARY KEY     DEFAULT gen_random_uuid(),
+    budget_id  UUID                        REFERENCES budgets(id),
+    name       TEXT        NOT NULL,
+    keywords   JSONB       NOT NULL        DEFAULT '[]',
+    is_system  BOOLEAN     NOT NULL        DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL        DEFAULT now()
+);
+```
+
+| Column | Type | Nullable | Description |
+|---|---|---|---|
+| `id` | `UUID` | No | Internal primary key |
+| `budget_id` | `UUID` | Yes | FK → `budgets.id`. `NULL` = system category available to all budgets. Non-`NULL` = custom category for that specific budget. |
+| `name` | `TEXT` | No | Display name (e.g. `"Food"`, `"Transport"`) |
+| `keywords` | `JSONB` | No | Array of lowercase match strings used by `KeywordCategorizationService` (e.g. `["groceries", "supermarket", "продукты"]`) |
+| `is_system` | `BOOLEAN` | No | `true` for the seeded system categories; `false` for user-defined budget categories |
+| `created_at` | `TIMESTAMPTZ` | No | UTC creation timestamp |
+
+**Categorization lookup order:**
+1. Budget-specific categories (`budget_id = <current budget>`) — checked first
+2. System categories (`budget_id IS NULL`) — fallback
+3. System `"Other"` category — final fallback if no keyword matches
+
+**Notes:**
+- The `keywords` JSONB array enables substring or exact match searches via `@>` or `jsonb_array_elements_text`.
+- System categories are seeded via migration `003_seed_system_categories.sql` and should not be deleted at runtime.
+
+---
+
+### `purchases`
+
+The primary fact table. Each row represents one recorded purchase.
+
+```sql
+CREATE TABLE purchases (
+    id                  UUID        PRIMARY KEY     DEFAULT gen_random_uuid(),
+    budget_id           UUID        NOT NULL        REFERENCES budgets(id),
+    user_id             UUID        NOT NULL        REFERENCES users(id),
+    chat_id             UUID        NOT NULL        REFERENCES chats(id),
+    category_id         UUID        NOT NULL        REFERENCES categories(id),
+    amount              NUMERIC(18, 2) NOT NULL,
+    label               TEXT        NOT NULL,
+    comment             TEXT,
+    telegram_message_id BIGINT      NOT NULL,
+    created_at          TIMESTAMPTZ NOT NULL        DEFAULT now()
+);
+```
+
+| Column | Type | Nullable | Description |
+|---|---|---|---|
+| `id` | `UUID` | No | Internal primary key |
+| `budget_id` | `UUID` | No | FK → `budgets.id` — the budget this purchase is charged to |
+| `user_id` | `UUID` | No | FK → `users.id` — the user who recorded the purchase |
+| `chat_id` | `UUID` | No | FK → `chats.id` — the chat where the purchase message was sent |
+| `category_id` | `UUID` | No | FK → `categories.id` — resolved category |
+| `amount` | `NUMERIC(18,2)` | No | Purchase amount in the budget's base currency; two decimal places |
+| `label` | `TEXT` | No | Short description used for categorization — the text before the optional `#` separator (e.g. `"groceries"`) |
+| `comment` | `TEXT` | Yes | Optional free-text note appended after ` # ` in the message (e.g. `"weekly shop at lidl"`). Stored as-is; **not used for categorization**. `NULL` when no comment was provided. |
+| `telegram_message_id` | `BIGINT` | No | Telegram message ID of the original purchase message; used to look up this purchase when the user replies with `/delete` |
+| `created_at` | `TIMESTAMPTZ` | No | UTC timestamp of when the purchase was recorded |
+
+**Notes:**
+- Currency is not stored on the purchase — it is inherited from `budgets.currency` at query time.
+- `label` and `comment` are parsed in the bot before the API call. The API receives them as two separate fields; it does not re-parse the raw message text.
+- The pair `(chat_id, telegram_message_id)` forms a natural unique lookup key for reply-based deletion, but is not enforced as a unique constraint (a user could theoretically re-record on the same message ID if a delete occurred).
+
+---
+
+## Indexes
+
+```sql
+-- Budget summary queries: fetch all purchases for a budget ordered by date
+CREATE INDEX ix_purchases_budget_id_created_at
+    ON purchases (budget_id, created_at DESC);
+
+-- Per-user purchase history
+CREATE INDEX ix_purchases_user_id_created_at
+    ON purchases (user_id, created_at DESC);
+
+-- Reply-based delete: resolve a purchase from a Telegram message reference
+CREATE INDEX ix_purchases_chat_id_telegram_message_id
+    ON purchases (chat_id, telegram_message_id);
+
+-- Look up all budgets a user belongs to
+CREATE INDEX ix_budget_members_user_id
+    ON budget_members (user_id);
+
+-- Budget-scoped category lookup (NULL budget_id covers system categories)
+CREATE INDEX ix_categories_budget_id_name
+    ON categories (budget_id, name);
+```
+
+| Index | Table | Columns | Purpose |
+|---|---|---|---|
+| `ix_purchases_budget_id_created_at` | `purchases` | `(budget_id, created_at DESC)` | `GET /budgets/{id}/summary` — fetch all purchases for a budget, newest first |
+| `ix_purchases_user_id_created_at` | `purchases` | `(user_id, created_at DESC)` | Per-user history queries and future `/summary` per user |
+| `ix_purchases_chat_id_telegram_message_id` | `purchases` | `(chat_id, telegram_message_id)` | `DELETE /purchases/by-message` — look up a purchase from a Telegram reply |
+| `ix_budget_members_user_id` | `budget_members` | `(user_id)` | Look up all budgets a given user belongs to (active budget resolution) |
+| `ix_categories_budget_id_name` | `categories` | `(budget_id, name)` | Budget-scoped category lookup; `NULL` budget_id rows serve as the system fallback |
+
+---
+
+## Constraints Summary
+
+| Table | Constraint | Type | Definition |
+|---|---|---|---|
+| `users` | `users_telegram_user_id_key` | UNIQUE | `telegram_user_id` |
+| `users` | `users_personal_chat_id_key` | UNIQUE | `personal_chat_id` |
+| `chats` | `chats_telegram_chat_id_key` | UNIQUE | `telegram_chat_id` |
+| `budgets` | `budgets_owner_id_fkey` | FK | `owner_id → users(id)` |
+| `budget_members` | `budget_members_pkey` | PK | `(budget_id, user_id)` |
+| `budget_members` | `budget_members_budget_id_fkey` | FK | `budget_id → budgets(id)` |
+| `budget_members` | `budget_members_user_id_fkey` | FK | `user_id → users(id)` |
+| `budget_members` | `budget_members_role_check` | CHECK | `role IN ('owner', 'contributor')` |
+| `categories` | `categories_budget_id_fkey` | FK | `budget_id → budgets(id)` (nullable) |
+| `purchases` | `purchases_budget_id_fkey` | FK | `budget_id → budgets(id)` |
+| `purchases` | `purchases_user_id_fkey` | FK | `user_id → users(id)` |
+| `purchases` | `purchases_chat_id_fkey` | FK | `chat_id → chats(id)` |
+| `purchases` | `purchases_category_id_fkey` | FK | `category_id → categories(id)` |
+
+---
+
+## Seed Data
+
+Applied by migration `003_seed_system_categories.sql`. All seeded rows have `budget_id = NULL` and `is_system = true`.
+
+| Name | Sample Keywords |
+|---|---|
+| `Food` | `["food", "groceries", "supermarket", "restaurant", "cafe", "coffee", "lunch", "dinner", "breakfast", "продукты", "еда"]` |
+| `Transport` | `["transport", "taxi", "uber", "bus", "metro", "subway", "train", "fuel", "gas", "parking", "такси", "транспорт"]` |
+| `Health` | `["health", "pharmacy", "medicine", "doctor", "dentist", "hospital", "аптека", "лекарства"]` |
+| `Entertainment` | `["entertainment", "cinema", "movie", "concert", "game", "netflix", "spotify", "кино", "развлечения"]` |
+| `Utilities` | `["utilities", "electricity", "water", "internet", "phone", "rent", "коммунальные", "аренда"]` |
+| `Other` | `[]` (catch-all fallback — no keywords needed) |
+
+---
+
+## Migration Scripts
+
+| File | Description |
+|---|---|
+| `001_initial_schema.sql` | Creates all six tables with columns, types, and constraints |
+| `002_indexes.sql` | Creates all five indexes listed above |
+| `003_seed_system_categories.sql` | Inserts the six system categories with their keyword arrays |
+
+Scripts are embedded as assembly resources in `MyMoneyTrackingBot.Infrastructure` and applied at application startup by `DatabaseMigrator` using **DbUp**. DbUp tracks applied scripts in a `schemaversions` table and never re-applies a script.
+
+---
+
+## Design Notes
+
+- **No ORM.** All SQL is hand-written and executed via Dapper + Npgsql. This gives full control over query plans and JSONB operations.
+- **UUIDs as primary keys.** Using `gen_random_uuid()` (PostgreSQL 13+) avoids sequential ID enumeration and simplifies merging data from multiple sources in the future.
+- **`TIMESTAMPTZ` for all timestamps.** All times are stored in UTC. Application code should always pass UTC values.
+- **`NUMERIC(18, 2)` for amounts.** Avoids floating-point rounding errors. Two decimal places cover all standard fiat currencies.
+- **Currency on budget, not purchase.** A purchase inherits its currency from its owning budget. This enforces that all purchases in a budget share the same currency without redundant storage.
+- **JSONB for category keywords.** Allows flexible keyword list storage without a separate junction table. The `@>` operator enables efficient containment queries for keyword matching.
+- **Soft-delete not used.** Purchases are hard-deleted. If an audit log is needed in the future, `PurchaseDeletedEvent` provides the hook to write to a separate audit table before deletion.

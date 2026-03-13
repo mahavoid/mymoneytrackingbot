@@ -1,0 +1,629 @@
+openapi: 3.1.0
+
+info:
+  title: MyMoneyTrackingBot API
+  description: >
+    Backend API for the MyMoneyTrackingBot Telegram bot.
+    All business logic and data access live here; the bot is a thin HTTP client.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5000
+    description: Local development
+
+security:
+  - ApiKeyAuth: []
+
+# ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+paths:
+
+  # -------------------------------------------------------------------------
+  # Users
+  # -------------------------------------------------------------------------
+  /users/ensure:
+    post:
+      operationId: ensureUser
+      summary: Upsert a Telegram user
+      description: >
+        Creates the user if they do not yet exist, or updates their username /
+        personal chat ID if they do. Called on every incoming Telegram update
+        so that user records are always current.
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnsureUserRequest'
+            example:
+              telegramUserId: 123456789
+              telegramUsername: "john_doe"
+              personalChatId: 987654321
+      responses:
+        '200':
+          description: User already existed and was updated (if needed)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDto'
+        '201':
+          description: New user created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # -------------------------------------------------------------------------
+  # Purchases
+  # -------------------------------------------------------------------------
+  /purchases:
+    post:
+      operationId: recordPurchase
+      summary: Record a new purchase
+      description: >
+        Parses, categorises, and persists a purchase. If this is the user's
+        first purchase and they have no active budget, a personal budget is
+        auto-created for them.
+      tags: [Purchases]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordPurchaseRequest'
+            examples:
+              without_comment:
+                summary: Purchase without a comment
+                value:
+                  telegramUserId: 123456789
+                  telegramChatId: -1001234567890
+                  amount: 500.00
+                  label: "groceries"
+                  telegramMessageId: 42
+              with_comment:
+                summary: Purchase with a comment
+                value:
+                  telegramUserId: 123456789
+                  telegramChatId: -1001234567890
+                  amount: 500.00
+                  label: "groceries"
+                  comment: "weekly shop at lidl"
+                  telegramMessageId: 42
+      responses:
+        '201':
+          description: Purchase recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /purchases/by-message:
+    delete:
+      operationId: deletePurchaseByMessage
+      summary: Delete a purchase by Telegram message reference
+      description: >
+        Looks up the purchase that was originally recorded in the given
+        Telegram chat with the given message ID, verifies the requesting
+        user is a member of the purchase's budget, then deletes it.
+        Used when the bot user replies to a purchase message with `/delete`.
+      tags: [Purchases]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeletePurchaseByMessageRequest'
+            example:
+              telegramChatId: -1001234567890
+              referencedMessageId: 42
+              requestingTelegramUserId: 123456789
+      responses:
+        '204':
+          description: Purchase deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /purchases/{id}:
+    delete:
+      operationId: deletePurchaseById
+      summary: Delete a purchase by ID
+      description: >
+        Deletes the purchase with the given ID. The requesting user must be a
+        member of the budget the purchase belongs to.
+      tags: [Purchases]
+      parameters:
+        - $ref: '#/components/parameters/PurchaseId'
+        - name: requestingTelegramUserId
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+          description: Telegram user ID of the user requesting the deletion
+      responses:
+        '204':
+          description: Purchase deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # -------------------------------------------------------------------------
+  # Budgets
+  # -------------------------------------------------------------------------
+  /budgets:
+    post:
+      operationId: createBudget
+      summary: Create a new budget
+      description: >
+        Creates a named budget for the specified user. The user automatically
+        becomes the budget owner. Currency must be a valid ISO 4217 code
+        (e.g. `USD`, `EUR`).
+      tags: [Budgets]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBudgetRequest'
+            example:
+              telegramUserId: 123456789
+              name: "Family"
+              currency: "EUR"
+      responses:
+        '201':
+          description: Budget created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /budgets/{id}/summary:
+    get:
+      operationId: getBudgetSummary
+      summary: Get budget summary
+      description: >
+        Returns total spend per category for the given budget, filtered to the
+        optional date range. If `from` / `to` are omitted the full history is
+        returned. The requesting user must be a member of the budget.
+      tags: [Budgets]
+      parameters:
+        - $ref: '#/components/parameters/BudgetId'
+        - name: requestingTelegramUserId
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+          description: Telegram user ID of the requesting user
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: "Start of date range (inclusive), e.g. `2026-01-01`"
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: "End of date range (inclusive), e.g. `2026-01-31`"
+      responses:
+        '200':
+          description: Budget summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetSummaryDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /budgets/{id}/members:
+    post:
+      operationId: addBudgetMember
+      summary: Add a contributor to a budget
+      description: >
+        Adds a user as a contributor to an existing budget. The requesting
+        user must be the budget owner. If the invited user has never interacted
+        with the bot, a stub `User` record is created and enrolled; the record
+        is fully activated on their first message.
+      tags: [Budgets]
+      parameters:
+        - $ref: '#/components/parameters/BudgetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddBudgetMemberRequest'
+            example:
+              requestingTelegramUserId: 123456789
+              invitedTelegramUserId: 987654321
+      responses:
+        '204':
+          description: Member added
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: User is already a member of this budget
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+
+# ---------------------------------------------------------------------------
+# Components
+# ---------------------------------------------------------------------------
+components:
+
+  # -------------------------------------------------------------------------
+  # Security
+  # -------------------------------------------------------------------------
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: Pre-shared API key used by the bot service
+
+  # -------------------------------------------------------------------------
+  # Parameters
+  # -------------------------------------------------------------------------
+  parameters:
+    BudgetId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Budget UUID
+
+    PurchaseId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Purchase UUID
+
+  # -------------------------------------------------------------------------
+  # Request schemas
+  # -------------------------------------------------------------------------
+  schemas:
+
+    EnsureUserRequest:
+      type: object
+      required: [telegramUserId]
+      properties:
+        telegramUserId:
+          type: integer
+          format: int64
+          description: Telegram user ID (always present on every update)
+        telegramUsername:
+          type: string
+          nullable: true
+          description: Telegram @username — may be absent if the user has none
+        personalChatId:
+          type: integer
+          format: int64
+          nullable: true
+          description: >
+            ID of the 1-on-1 chat between this user and the bot.
+            Only set when the update originates from a private chat.
+
+    RecordPurchaseRequest:
+      type: object
+      required: [telegramUserId, telegramChatId, amount, label, telegramMessageId]
+      properties:
+        telegramUserId:
+          type: integer
+          format: int64
+          description: Telegram user ID of the person who sent the message
+        telegramChatId:
+          type: integer
+          format: int64
+          description: Telegram chat ID where the message was sent (private or group)
+        amount:
+          type: number
+          format: decimal
+          minimum: 0.01
+          description: Purchase amount in the budget's base currency
+        label:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: >-
+            Short description of the purchase, used for categorization.
+            This is the text before the optional ` # ` comment separator.
+            Example: for the message "500 groceries # weekly shop", the label is "groceries".
+        comment:
+          type: string
+          maxLength: 1000
+          nullable: true
+          description: >-
+            Optional free-text note attached to the purchase.
+            This is the text after the ` # ` separator in the original message.
+            Not used for categorization. Omit or set to null if the user provided no comment.
+        telegramMessageId:
+          type: integer
+          format: int64
+          description: Message ID of the original Telegram message (used for reply-based delete)
+
+    DeletePurchaseByMessageRequest:
+      type: object
+      required: [telegramChatId, referencedMessageId, requestingTelegramUserId]
+      properties:
+        telegramChatId:
+          type: integer
+          format: int64
+          description: Telegram chat ID where the original purchase message was sent
+        referencedMessageId:
+          type: integer
+          format: int64
+          description: Message ID of the purchase message being replied to with /delete
+        requestingTelegramUserId:
+          type: integer
+          format: int64
+          description: Telegram user ID of the user issuing the /delete command
+
+    CreateBudgetRequest:
+      type: object
+      required: [telegramUserId, name, currency]
+      properties:
+        telegramUserId:
+          type: integer
+          format: int64
+          description: Telegram user ID — becomes the budget owner
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Human-readable budget name
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          description: ISO 4217 currency code (e.g. USD, EUR, GBP)
+
+    AddBudgetMemberRequest:
+      type: object
+      required: [requestingTelegramUserId, invitedTelegramUserId]
+      properties:
+        requestingTelegramUserId:
+          type: integer
+          format: int64
+          description: Telegram user ID of the budget owner making the invitation
+        invitedTelegramUserId:
+          type: integer
+          format: int64
+          description: Telegram user ID of the user being invited
+
+  # -------------------------------------------------------------------------
+  # Response / DTO schemas
+  # -------------------------------------------------------------------------
+
+    UserDto:
+      type: object
+      required: [id, telegramUserId, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Internal user UUID
+        telegramUserId:
+          type: integer
+          format: int64
+        telegramUsername:
+          type: string
+          nullable: true
+        personalChatId:
+          type: integer
+          format: int64
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    PurchaseDto:
+      type: object
+      required: [id, budgetId, userId, chatId, categoryId, categoryName, amount, currency, label, telegramMessageId, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        budgetId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        chatId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        categoryName:
+          type: string
+          description: Resolved category name (e.g. "Food")
+        amount:
+          type: number
+          format: decimal
+        currency:
+          type: string
+          description: ISO 4217 code inherited from the owning budget
+        label:
+          type: string
+          description: Short description used for categorization (text before the optional ` # ` separator)
+        comment:
+          type: string
+          nullable: true
+          description: Optional free-text note (text after the ` # ` separator). Null when no comment was provided.
+        telegramMessageId:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+
+    BudgetDto:
+      type: object
+      required: [id, name, ownerId, currency, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        ownerId:
+          type: string
+          format: uuid
+        currency:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    BudgetSummaryDto:
+      type: object
+      required: [budgetId, currency, totalAmount, from, to, categories]
+      properties:
+        budgetId:
+          type: string
+          format: uuid
+        currency:
+          type: string
+          description: ISO 4217 code of the budget
+        totalAmount:
+          type: number
+          format: decimal
+          description: Sum of all purchases in the requested period
+        from:
+          type: string
+          format: date
+          nullable: true
+          description: Start of the filtered period (null = all time)
+        to:
+          type: string
+          format: date
+          nullable: true
+          description: End of the filtered period (null = all time)
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategorySummaryDto'
+
+    CategorySummaryDto:
+      type: object
+      required: [categoryId, categoryName, totalAmount, purchaseCount]
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        categoryName:
+          type: string
+        totalAmount:
+          type: number
+          format: decimal
+        purchaseCount:
+          type: integer
+          format: int32
+
+    ProblemDetails:
+      description: RFC 7807 problem details object returned on all error responses
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+
+  # -------------------------------------------------------------------------
+  # Reusable error responses
+  # -------------------------------------------------------------------------
+  responses:
+    BadRequest:
+      description: Invalid request payload or business rule violation
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+    Unauthorized:
+      description: Missing or invalid API key
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+    Forbidden:
+      description: The requesting user does not have permission to perform this action
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+    NotFound:
+      description: The requested resource was not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+# ---------------------------------------------------------------------------
+# Tags
+# ---------------------------------------------------------------------------
+tags:
+  - name: Users
+    description: User upsert operations
+  - name: Purchases
+    description: Recording and deleting purchases
+  - name: Budgets
+    description: Budget management and summary reporting
