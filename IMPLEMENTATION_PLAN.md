@@ -39,7 +39,7 @@
 
 ### 1.1 Documents & Specifications
 
-- [ ] **API Contract (OpenAPI spec)** — write an `openapi.yaml` (or generate a Swagger stub) covering all seven MVP endpoints:
+- [x] **API Contract (OpenAPI spec)** — write an `openapi.yaml` (or generate a Swagger stub) covering all seven MVP endpoints:
   - `POST /users/ensure`
   - `POST /purchases`
   - `DELETE /purchases/by-message`
@@ -47,37 +47,37 @@
   - `GET /budgets/{id}/summary`
   - `POST /budgets`
   - `POST /budgets/{id}/members`
-- [ ] **Database schema document** — finalise column types, constraints, and indexes (already in `ARCHITECTURE.md`; extract to `docs/DATABASE_SCHEMA.md` for easy reference)
-- [ ] **Telegram command list** — document every bot command and expected message format (`docs/BOT_COMMANDS.md`)
-- [ ] **Configuration reference** — document every `appsettings` key and required environment variable (`docs/CONFIGURATION.md`)
+- [x] **Database schema document** — finalise column types, constraints, and indexes (already in `ARCHITECTURE.md`; extract to `docs/DATABASE_SCHEMA.md` for easy reference)
+- [x] **Telegram command list** — document every bot command and expected message format (`docs/BOT_COMMANDS.md`)
+- [x] **Configuration reference** — document every `appsettings` key and required environment variable (`docs/CONFIGURATION.md`)
 
 ### 1.2 Solution Skeleton
 
-- [ ] Create `MyMoneyTrackingBot.sln`
-- [ ] Scaffold all source projects (empty class libraries / web app / worker service):
+- [x] Create `MyMoneyTrackingBot.sln`
+- [x] Scaffold all source projects (empty class libraries / web app / worker service):
   - `src/MyMoneyTrackingBot.Domain` — Class Library
   - `src/MyMoneyTrackingBot.Application` — Class Library
   - `src/MyMoneyTrackingBot.Infrastructure` — Class Library
   - `src/MyMoneyTrackingBot.Api` — ASP.NET Core Web API
   - `src/MyMoneyTrackingBot.Bot` — .NET Worker Service
-- [ ] Scaffold all test projects:
+- [x] Scaffold all test projects:
   - `tests/MyMoneyTrackingBot.Domain.Tests` — xUnit
   - `tests/MyMoneyTrackingBot.Application.Tests` — xUnit
   - `tests/MyMoneyTrackingBot.Bot.Tests` — xUnit
-- [ ] Add project references following the dependency rule:
+- [x] Add project references following the dependency rule:
   - `Application` → `Domain`
   - `Infrastructure` → `Application`, `Domain`
   - `Api` → `Infrastructure`, `Application`
   - `Bot` → _(no src references; HTTP only)_
-- [ ] Add NuGet packages to each project:
+- [x] Add NuGet packages to each project:
   - `Domain`: none
   - `Application`: none (or `Microsoft.Extensions.DependencyInjection.Abstractions`)
   - `Infrastructure`: `Dapper`, `Npgsql`, `DbUp-PostgreSQL`, `Serilog.AspNetCore`
   - `Api`: `Swashbuckle.AspNetCore`, `Serilog.AspNetCore`
   - `Bot`: `Telegram.Bot`, `Serilog.Extensions.Hosting`
-- [ ] Add a minimal `docker-compose.yml` with a `postgres` service only (bot and api services added in Phase 4)
-- [ ] Add `.gitignore`, `global.json` (pinning .NET SDK version), `Directory.Build.props` (shared `<Nullable>enable</Nullable>`, `<ImplicitUsings>enable</ImplicitUsings>`)
-- [ ] Verify solution builds (`dotnet build`) and all tests run green (empty test suites)
+- [x] Add a minimal `docker-compose.yml` with a `postgres` service only (bot and api services added in Phase 4)
+- [x] Add `.gitignore`, `global.json` (pinning .NET SDK version), `Directory.Build.props` (shared `<Nullable>enable</Nullable>`, `<ImplicitUsings>enable</ImplicitUsings>`)
+- [x] Verify solution builds (`dotnet build`) and all tests run green (empty test suites)
 
 ---
 

@@ -17,6 +17,13 @@ The Bot is a **thin client** — it only parses Telegram updates and translates 
 ```
 MyMoneyTrackingBot.sln
 │
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── DATABASE_SCHEMA.md
+│   ├── BOT_COMMANDS.md
+│   ├── CONFIGURATION.md
+│   └── openapi.yaml
+│
 ├── src/
 │   ├── MyMoneyTrackingBot.Domain/          # Entities, Value Objects, Domain Events, Repository interfaces
 │   ├── MyMoneyTrackingBot.Application/     # Use Cases, Application interfaces, DTOs
@@ -29,8 +36,7 @@ MyMoneyTrackingBot.sln
 │   ├── MyMoneyTrackingBot.Application.Tests/
 │   └── MyMoneyTrackingBot.Bot.Tests/
 │
-├── docker-compose.yml
-└── ARCHITECTURE.md
+└── docker-compose.yml
 ```
 
 **Dependency rule** (outer layers depend on inner layers only):
