@@ -18,4 +18,8 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MyMoneyTrackingBot.Domain\MyMoneyTrackingBot.Domain.csproj" />
+  </ItemGroup>
+
 </Project>
