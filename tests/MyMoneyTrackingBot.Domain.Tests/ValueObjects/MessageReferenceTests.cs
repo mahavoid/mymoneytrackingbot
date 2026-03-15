@@ -67,4 +67,14 @@ public class MessageReferenceTests
             telegramMessageId: 42L);
         Assert.Equal(-1001234567890L, reference.TelegramChatId);
     }
+
+    [Fact]
+    public void Constructor_SetsProperties()
+    {
+        var reference = new MessageReference(
+            telegramChatId: 123L,
+            telegramMessageId: 456L);
+        Assert.Equal(123L, reference.TelegramChatId);
+        Assert.Equal(456L, reference.TelegramMessageId);
+    }
 }
