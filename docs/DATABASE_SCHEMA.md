@@ -242,7 +242,7 @@ CREATE INDEX ix_purchases_budget_id_created_at
 CREATE INDEX ix_purchases_user_id_created_at
     ON purchases (user_id, created_at DESC);
 
--- Reply-based delete: resolve a purchase from a Telegram message reference
+-- Reply-based delete: resolve all purchases from a Telegram message reference
 CREATE INDEX ix_purchases_chat_id_telegram_message_id
     ON purchases (chat_id, telegram_message_id);
 
@@ -259,7 +259,7 @@ CREATE INDEX ix_categories_budget_id_name
 |---|---|---|---|
 | `ix_purchases_budget_id_created_at` | `purchases` | `(budget_id, created_at DESC)` | `GET /budgets/{id}/summary` — fetch all purchases for a budget, newest first |
 | `ix_purchases_user_id_created_at` | `purchases` | `(user_id, created_at DESC)` | Per-user history queries and future `/summary` per user |
-| `ix_purchases_chat_id_telegram_message_id` | `purchases` | `(chat_id, telegram_message_id)` | `DELETE /purchases/by-message` — look up a purchase from a Telegram reply |
+| `ix_purchases_chat_id_telegram_message_id` | `purchases` | `(chat_id, telegram_message_id)` | `DELETE /purchases/by-message` — look up all purchases from a Telegram reply |
 | `ix_budget_members_user_id` | `budget_members` | `(user_id)` | Look up all budgets a given user belongs to (active budget resolution) |
 | `ix_categories_budget_id_name` | `categories` | `(budget_id, name)` | Budget-scoped category lookup; `NULL` budget_id rows serve as the system fallback |
 

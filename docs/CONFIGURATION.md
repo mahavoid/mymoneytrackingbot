@@ -158,7 +158,6 @@ Same structure as the Bot's Serilog section. The API additionally enriches logs 
 |---|---|---|---|---|
 | `Serilog:MinimumLevel:Default` | `string` | No | `"Information"` | Minimum log level. |
 | `Serilog:MinimumLevel:Override:Microsoft.AspNetCore` | `string` | No | `"Warning"` | Suppresses noisy ASP.NET Core request pipeline logs. |
-| `Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore` | `string` | No | `"Warning"` | Not used currently, but safe to include. |
 | `Serilog:WriteTo` | `array` | No | Console sink | List of Serilog sinks. |
 | `Serilog:Enrich` | `array` | No | `["FromLogContext"]` | Must include `FromLogContext` for structured property enrichment. |
 

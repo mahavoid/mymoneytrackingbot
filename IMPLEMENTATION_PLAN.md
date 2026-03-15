@@ -90,7 +90,7 @@
 - [ ] Entities: `User`, `Chat`, `Budget`, `BudgetMember`, `Category`, `Purchase`
 - [ ] Value Objects: `Money`, `MessageReference`
 - [ ] Domain Events: `PurchaseCreatedEvent`, `PurchaseDeletedEvent`, `BudgetMemberAddedEvent`
-- [ ] Repository interfaces: `IUserRepository`, `IPurchaseRepository`, `ICategoryRepository`, `IBudgetRepository`
+- [ ] Repository interfaces: `IUserRepository`, `IChatRepository`, `IPurchaseRepository`, `ICategoryRepository`, `IBudgetRepository`
 - [ ] Domain-level validation and guard clauses inside entity constructors / factory methods
 - [ ] Unit tests in `Domain.Tests` — entity invariants, value object equality, guard clauses
 
@@ -155,6 +155,7 @@
 ### 3.2 Dapper Repositories
 
 - [ ] `DapperUserRepository` — `GetByTelegramUserIdAsync`, `UpsertAsync`
+- [ ] `DapperChatRepository` — `UpsertAsync` (called from within `PurchaseService.RecordPurchaseAsync`)
 - [ ] `DapperBudgetRepository` — `GetByIdAsync`, `GetActiveBudgetForUserAsync`, `CreateAsync`, `AddMemberAsync`, `GetMembersAsync`
 - [ ] `DapperPurchaseRepository` — `CreateAsync`, `GetByMessageReferenceAsync`, `DeleteAsync`, `GetByBudgetAsync`
 - [ ] `DapperCategoryRepository` — `GetSystemCategoriesAsync`, `GetByBudgetAsync`, `GetByIdAsync`

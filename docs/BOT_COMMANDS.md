@@ -77,6 +77,7 @@ This is useful for leaving context notes in a group chat without triggering the 
 
 > **Rules:**
 > - The amount must come **first** on its line, followed by at least one space, then the label.
+> - **Comma disambiguation:** a comma is treated as a **thousands separator** if it is followed by exactly three digits (e.g. `1,000` → `1000.00`, `12,500` → `12500.00`). Otherwise it is treated as a **decimal separator** (e.g. `12,50` → `12.50`). Both rules cannot match simultaneously, so there is no ambiguity.
 > - The comment separator is ` # ` (space, hash, space). Everything after it to the end of the line is the comment.
 > - A line that **starts with `#`** (no amount before it) is a comment-only line and is fully ignored.
 > - The label is trimmed of trailing whitespace before the `#` is stripped.
@@ -115,6 +116,8 @@ Format per line: `✅ {amount} — {label} ({categoryName})[ · {comment}]`
 
 - Private chat with the bot
 - Any group chat where the bot is a member
+
+> **Group privacy mode:** By default, Telegram bots only receive messages that start with `/` in group chats. To allow the bot to receive plain-text purchase messages in a group, **privacy mode must be disabled** for the bot (configure via [@BotFather](https://t.me/BotFather) → Bot Settings → Group Privacy → Turn off), **or** the bot must be promoted to group admin. This must be done before adding the bot to any group.
 
 ---
 
@@ -167,8 +170,8 @@ To delete a purchase, reply to the original message with:
 ```
 
 **Notes:**
-- No API call is made. This is a purely local reply from the bot.
-- Capturing the user via `POST /users/ensure` still happens on `/start` in a private chat (to register `personal_chat_id`).
+- No API call is made for the greeting reply itself. This is a purely local response.
+- `POST /users/ensure` is called because **every private-chat message** (including `/start`) triggers it — not because `/start` is special. This keeps the user record current and registers `personal_chat_id` on first contact.
 
 ---
 
@@ -177,7 +180,7 @@ To delete a purchase, reply to the original message with:
 **Available in:** private chat, group chat (must be sent as a **reply** to a purchase message)  
 **Phase:** MVP
 
-Deletes the purchase that was recorded in the message being replied to.
+Deletes **all purchases** that were recorded in the message being replied to. A single message may have contained multiple purchase lines — `/delete` removes all of them as one operation.
 
 **Usage:**
 ```
@@ -187,27 +190,32 @@ Deletes the purchase that was recorded in the message being replied to.
 
 **Preconditions:**
 - The message must be a reply (`reply_to_message` must be present).
-- The referenced message must correspond to a recorded purchase in the same chat.
-- The requesting user must be a member of the budget the purchase belongs to.
+- The referenced message must correspond to one or more recorded purchases in the same chat.
+- The requesting user must be a member of the budget those purchases belong to.
 
-**Success reply:**
+**Success replies:**
 ```
 🗑 Purchase deleted.
 ```
+_(when the message contained a single purchase)_
+```
+🗑 3 purchases deleted.
+```
+_(when the message contained multiple purchases; N is taken from the API response `deletedCount` field)_
 
 **Failure replies:**
 
 | Situation | Reply |
 |---|---|
 | Used without replying to a message | `⚠️ Please reply to the purchase message you want to delete.` |
-| Referenced message has no matching purchase | `⚠️ No purchase found for that message.` |
-| User is not a member of the purchase's budget | `⛔ You don't have permission to delete that purchase.` |
+| Referenced message has no matching purchases | `⚠️ No purchases found for that message.` |
+| User is not a member of the purchase's budget | `⛔ You don't have permission to delete those purchases.` |
 | API or server error | `❌ Something went wrong. Please try again later.` |
 
 **Sequence:**
 1. Bot detects `/delete` with `reply_to_message` set
 2. Calls `DELETE /purchases/by-message` with `{ telegramChatId, referencedMessageId, requestingTelegramUserId }`
-3. On `204` → replies with success message
+3. On `200` → reads `deletedCount`; replies `"🗑 Purchase deleted."` (N=1) or `"🗑 N purchases deleted."` (N>1)
 4. On `403` → replies with permission error
 5. On `404` → replies with not-found error
 6. On other error → replies with generic error

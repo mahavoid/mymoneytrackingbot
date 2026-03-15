@@ -66,7 +66,7 @@ Pure C# class library with no external dependencies.
 | `Budget` | `Id` (Guid), `Name`, `OwnerId` (Guid → User), `Currency` (string, e.g. `"USD"`), `CreatedAt` |
 | `BudgetMember` | `BudgetId` (Guid), `UserId` (Guid), `Role` (Owner/Contributor), `JoinedAt` |
 | `Category` | `Id` (Guid), `Name`, `Keywords` (string[]), `IsSystem` (bool) |
-| `Purchase` | `Id` (Guid), `BudgetId` (Guid), `UserId` (Guid), `ChatId` (Guid), `CategoryId` (Guid), `Amount` (decimal), `Label`, `TelegramMessageId` (long), `CreatedAt` |
+| `Purchase` | `Id` (Guid), `BudgetId` (Guid), `UserId` (Guid), `ChatId` (Guid), `CategoryId` (Guid), `Amount` (decimal), `Label`, `Comment` (string?, nullable), `TelegramMessageId` (long), `CreatedAt` |
 
 A **Budget** is the central grouping unit. Each purchase belongs to a budget, not just a user. A personal budget has one member; a family budget has multiple contributors. All members can view and delete purchases in shared budgets.
 
@@ -86,6 +86,7 @@ A **Budget** is the central grouping unit. Each purchase belongs to a budget, no
 Defined in Domain, implemented in Infrastructure:
 
 - `IUserRepository`
+- `IChatRepository`
 - `IPurchaseRepository`
 - `ICategoryRepository`
 - `IBudgetRepository`
@@ -101,7 +102,7 @@ Orchestrates use cases. References Domain only. No MediatR — plain service cla
 | Service | Methods |
 |---|---|
 | `UserService` | `EnsureUserExistsAsync(telegramUserId, username, personalChatId?)` → `UserDto` |
-| `PurchaseService` | `RecordPurchaseAsync(...)` → `PurchaseDto`<br>`DeletePurchaseByMessageAsync(telegramChatId, referencedMessageId, requestingUserId)` → `bool` |
+| `PurchaseService` | `RecordPurchaseAsync(...)` → `PurchaseDto`<br>`DeletePurchaseByMessageAsync(telegramChatId, referencedMessageId, requestingUserId)` → `int` (count of deleted purchases) |
 | `BudgetService` | `CreateBudgetAsync(userId, name, currency)` → `BudgetDto`<br>`AddMemberAsync(budgetId, invitedUserId, requestingUserId)` → `bool`<br>`GetBudgetSummaryAsync(budgetId, requestingUserId, dateRange)` → `SummaryDto` |
 
 #### Application Interfaces (Ports)
@@ -109,8 +110,8 @@ Orchestrates use cases. References Domain only. No MediatR — plain service cla
 Defined in Application, implemented in Infrastructure:
 
 - `ICategorizationService` — `Task<Category> CategorizeAsync(string label)`
-- `IMessageParser` — `ParseResult? Parse(string text)` → `(decimal Amount, string Label)?`
-- `IUnitOfWork`
+- `IMessageParser` — `ParseResult? Parse(string text)` → `(decimal Amount, string Label, string? Comment)?`
+- `IUnitOfWork` — wraps `NpgsqlConnection` and `NpgsqlTransaction` lifetime; used by `PurchaseService.RecordPurchaseAsync` to batch the chat upsert, optional budget auto-creation, and purchase insert into a single transaction
 
 DTOs and result types belong to the Application layer and are the only objects crossing the Application → API boundary.
 
@@ -259,7 +260,7 @@ API returns: PurchaseDto { id, category: "Food", amount: 500, label: "groceries"
 Bot replies: "✅ 500 — groceries (Food)"
 ```
 
-### Scenario 2 — Delete a Purchase (`/delete` as a reply)
+### Scenario 2 — Delete Purchases (`/delete` as a reply)
 
 ```
 Telegram
@@ -269,15 +270,16 @@ Bot: UpdateHandler detects /delete + reply present
   │  DELETE /purchases/by-message  { telegramChatId, referencedMessageId=42, requestingUserId }
   ▼
 API: PurchasesController → PurchaseService.DeletePurchaseByMessageAsync
-  │  SELECT purchase WHERE chat_id = ... AND telegram_message_id = 42
-  │  Verify requestingUser is a member of the purchase's budget
-  │  DELETE FROM purchases WHERE id = ...
+  │  SELECT all purchases WHERE chat_id = ... AND telegram_message_id = 42
+  │  Verify requestingUser is a member of the budget (checked on the first row; all rows share the same budget)
+  │  DELETE FROM purchases WHERE chat_id = ... AND telegram_message_id = 42
   ▼
 PostgreSQL
   ▼
-API returns: 204 No Content
+API returns: 200 { deletedCount: N }
   ▼
-Bot replies: "🗑 Purchase deleted"
+Bot replies: "🗑 Purchase deleted."  (N=1)
+         or: "🗑 3 purchases deleted."  (N>1)
 ```
 
 ### Scenario 3 — Family Budget with Two Contributors

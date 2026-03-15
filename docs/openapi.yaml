@@ -79,18 +79,21 @@ paths:
               $ref: '#/components/schemas/RecordPurchaseRequest'
             examples:
               without_comment:
-                summary: Purchase without a comment
+                summary: Purchase without a comment (private chat)
                 value:
                   telegramUserId: 123456789
-                  telegramChatId: -1001234567890
+                  telegramChatId: 987654321
+                  isGroup: false
                   amount: 500.00
                   label: "groceries"
                   telegramMessageId: 42
               with_comment:
-                summary: Purchase with a comment
+                summary: Purchase with a comment (group chat)
                 value:
                   telegramUserId: 123456789
                   telegramChatId: -1001234567890
+                  isGroup: true
+                  chatTitle: "Family expenses"
                   amount: 500.00
                   label: "groceries"
                   comment: "weekly shop at lidl"
@@ -112,12 +115,14 @@ paths:
   /purchases/by-message:
     delete:
       operationId: deletePurchaseByMessage
-      summary: Delete a purchase by Telegram message reference
+      summary: Delete all purchases by Telegram message reference
       description: >
-        Looks up the purchase that was originally recorded in the given
-        Telegram chat with the given message ID, verifies the requesting
-        user is a member of the purchase's budget, then deletes it.
-        Used when the bot user replies to a purchase message with `/delete`.
+        Looks up all purchases that were originally recorded in the given
+        Telegram chat with the given message ID (a single multi-line message
+        may have produced several purchases), verifies the requesting user is
+        a member of the budget those purchases belong to, then deletes all of
+        them in one operation. Used when the bot user replies to a purchase
+        message with `/delete`.
       tags: [Purchases]
       requestBody:
         required: true
@@ -130,8 +135,14 @@ paths:
               referencedMessageId: 42
               requestingTelegramUserId: 123456789
       responses:
-        '204':
-          description: Purchase deleted
+        '200':
+          description: Purchases deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletePurchasesByMessageDto'
+              example:
+                deletedCount: 3
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -148,6 +159,7 @@ paths:
       description: >
         Deletes the purchase with the given ID. The requesting user must be a
         member of the budget the purchase belongs to.
+        **Non-MVP — not called by the bot in the MVP. Deferred to Phase 5.**
       tags: [Purchases]
       parameters:
         - $ref: '#/components/parameters/PurchaseId'
@@ -353,7 +365,7 @@ components:
 
     RecordPurchaseRequest:
       type: object
-      required: [telegramUserId, telegramChatId, amount, label, telegramMessageId]
+      required: [telegramUserId, telegramChatId, isGroup, amount, label, telegramMessageId]
       properties:
         telegramUserId:
           type: integer
@@ -363,11 +375,24 @@ components:
           type: integer
           format: int64
           description: Telegram chat ID where the message was sent (private or group)
+        isGroup:
+          type: boolean
+          description: >
+            true for group and supergroup chats, false for private chats.
+            Derived from message.chat.type in the incoming Telegram update.
+            Used by the API to upsert the chats row.
+        chatTitle:
+          type: string
+          nullable: true
+          description: >
+            Group or channel title; null for private chats.
+            Passed by the bot so the API can fully upsert the chats row
+            without a separate round-trip.
         amount:
           type: number
-          format: decimal
+          format: double
           minimum: 0.01
-          description: Purchase amount in the budget's base currency
+          description: Purchase amount in the budget's base currency (stored as NUMERIC(18,2))
         label:
           type: string
           minLength: 1
@@ -388,6 +413,16 @@ components:
           type: integer
           format: int64
           description: Message ID of the original Telegram message (used for reply-based delete)
+
+    DeletePurchasesByMessageDto:
+      type: object
+      required: [deletedCount]
+      properties:
+        deletedCount:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Number of purchases that were deleted (always ≥ 1 on a 200 response)
 
     DeletePurchaseByMessageRequest:
       type: object
@@ -487,7 +522,8 @@ components:
           description: Resolved category name (e.g. "Food")
         amount:
           type: number
-          format: decimal
+          format: double
+          description: Purchase amount (stored as NUMERIC(18,2))
         currency:
           type: string
           description: ISO 4217 code inherited from the owning budget
@@ -535,8 +571,8 @@ components:
           description: ISO 4217 code of the budget
         totalAmount:
           type: number
-          format: decimal
-          description: Sum of all purchases in the requested period
+          format: double
+          description: Sum of all purchases in the requested period (stored as NUMERIC(18,2))
         from:
           type: string
           format: date
@@ -549,6 +585,9 @@ components:
           description: End of the filtered period (null = all time)
         categories:
           type: array
+          description: >
+            Per-category spending breakdown. MVP returns totals only.
+            Phase 5 will add a purchase-level list inside each entry.
           items:
             $ref: '#/components/schemas/CategorySummaryDto'
 
@@ -563,7 +602,8 @@ components:
           type: string
         totalAmount:
           type: number
-          format: decimal
+          format: double
+          description: Total amount for this category (stored as NUMERIC(18,2))
         purchaseCount:
           type: integer
           format: int32
