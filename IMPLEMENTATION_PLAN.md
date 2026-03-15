@@ -87,12 +87,12 @@
 
 ### 2.1 Domain Layer (`MyMoneyTrackingBot.Domain`)
 
-- [ ] Entities: `User`, `Chat`, `Budget`, `BudgetMember`, `Category`, `Purchase`
-- [ ] Value Objects: `Money`, `MessageReference`
-- [ ] Domain Events: `PurchaseCreatedEvent`, `PurchaseDeletedEvent`, `BudgetMemberAddedEvent`
-- [ ] Repository interfaces: `IUserRepository`, `IChatRepository`, `IPurchaseRepository`, `ICategoryRepository`, `IBudgetRepository`
-- [ ] Domain-level validation and guard clauses inside entity constructors / factory methods
-- [ ] Unit tests in `Domain.Tests` — entity invariants, value object equality, guard clauses
+- [x] Entities: `User`, `Chat`, `Budget`, `BudgetMember`, `Category`, `Purchase`
+- [x] Value Objects: `Money`, `MessageReference`
+- [x] Domain Events: `PurchaseCreatedEvent`, `PurchaseDeletedEvent`, `BudgetMemberAddedEvent`
+- [x] Repository interfaces: `IUserRepository`, `IChatRepository`, `IPurchaseRepository`, `ICategoryRepository`, `IBudgetRepository`
+- [x] Domain-level validation and guard clauses inside entity constructors / factory methods
+- [x] Unit tests in `Domain.Tests` — entity invariants, value object equality, guard clauses
 
 ### 2.2 Application Layer (`MyMoneyTrackingBot.Application`)
 
@@ -100,11 +100,11 @@
 - [ ] DTOs: `UserDto`, `PurchaseDto`, `BudgetDto`, `SummaryDto`, `ParseResult`
 - [ ] `AddApplication(IServiceCollection)` extension method
 - [ ] Service implementations:
-  - `UserService.EnsureUserExistsAsync`
-  - `PurchaseService.RecordPurchaseAsync`
-  - `PurchaseService.DeletePurchaseByMessageAsync`
-  - `BudgetService.CreateBudgetAsync`
-  - `BudgetService.GetBudgetSummaryAsync` _(MVP summary — total spend per category)_
+  - [ ] `UserService.EnsureUserExistsAsync`
+  - [ ] `PurchaseService.RecordPurchaseAsync`
+  - [ ] `PurchaseService.DeletePurchaseByMessageAsync`
+  - [ ] `BudgetService.CreateBudgetAsync`
+  - [ ] `BudgetService.GetBudgetSummaryAsync` _(MVP summary — total spend per category)_
 - [ ] Auto-create personal budget logic inside `PurchaseService.RecordPurchaseAsync` (first purchase path)
 - [ ] Unit tests in `Application.Tests` — mock all interfaces with `NSubstitute` (or `Moq`); test every service method for happy path and error cases
 

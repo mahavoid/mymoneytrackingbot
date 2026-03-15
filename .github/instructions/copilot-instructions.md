@@ -1,0 +1,5 @@
+1. For ALL analysis, investigation, and code understanding tasks, USE Serena semantic tools
+2. Use Option<T> from the Optional package for all optional values, with exception to infrastructure-level DTOs and data models where nullable reference types are acceptable.
+3. Use .Match() for all transformations of Option<T> values, and avoid using .Filter() and .Map() to prevent issues with nested Option types and to ensure consistent handling of None cases.
+4. Always break apart parameters/arguments into multiple lines when there are more than 1 parameters/arguments, and place each parameter/argument on its own line for better readability.
+5. Always name parameters/arguments in method calls for better readability when there are more then one parameter/argument, and especially when using boolean literals.
