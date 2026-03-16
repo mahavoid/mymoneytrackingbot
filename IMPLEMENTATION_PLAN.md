@@ -25,7 +25,7 @@
 - `/export csv` export
 - Budget spending threshold alerts (`PurchaseCreatedEvent` hook)
 - Proactive monthly report notifications via `personal_chat_id`
-- AI-assisted categorization (`OpenAiCategorizationService`)
+- AI-assisted categorization (`OpenAiPurchaseCategorizationService`)
 - Custom budget-specific category overrides
 - Cross-budget multi-currency reporting (exchange rate API)
 - JWT authentication for a future web dashboard
@@ -97,9 +97,9 @@
 ### 2.2 Application Layer (`MyMoneyTrackingBot.Application`)
 
 #### 2.2.1 Service Interfaces and DTOs
-- [ ] Application interfaces: `ICategorizationService`, `IMessageParser`, `IUnitOfWork`
-- [ ] DTOs: `UserDto`, `PurchaseDto`, `BudgetDto`, `SummaryDto`, `ParseResult`
-- [ ] `AddApplication(IServiceCollection)` extension method
+- [x] Application interfaces: `IPurchaseCategorizationService`, `IMessageParser`, `IUnitOfWork`
+- [x] DTOs: `UserDto`, `PurchaseDto`, `BudgetDto`, `SummaryDto`, `ParseResult`
+- [x] `AddApplication(IServiceCollection)` extension method
 
 #### 2.2.2 Service Implementations (In-Memory / Mock)
 - [ ] Service implementations:
@@ -250,7 +250,7 @@
 
 ### 5.4 AI-Assisted Categorization (Optional, Feature Flag)
 
-- [ ] `OpenAiCategorizationService` — calls GPT-4o-mini with system prompt listing known category names
+- [ ] `OpenAiPurchaseCategorizationService` — calls GPT-4o-mini with system prompt listing known category names
 - [ ] Register behind `UseAiCategorization` config flag in `AddInfrastructure()`
 - [ ] Unit test comparing accuracy vs keyword-based service on a fixed test corpus
 

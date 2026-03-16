@@ -134,11 +134,11 @@ Auth__ApiKey=super-secret-api-key
 
 ### CategorizationOptions
 
-Bound to the `"Categorization"` section. Controls which `ICategorizationService` implementation is used.
+Bound to the `"Categorization"` section. Controls which `IPurchaseCategorizationService` implementation is used.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `Categorization:UseAiCategorization` | `bool` | No | `false` | Feature flag. `false` = use `KeywordCategorizationService` (Phase 1, rule-based, no cost). `true` = use `OpenAiCategorizationService` (Phase 5, requires `OpenAiApiKey`). |
+| `Categorization:UseAiCategorization` | `bool` | No | `false` | Feature flag. `false` = use `KeywordCategorizationService` (Phase 1, rule-based, no cost). `true` = use `OpenAiPurchaseCategorizationService` (Phase 5, requires `OpenAiApiKey`). |
 | `Categorization:OpenAiApiKey` | `string` | Only when `UseAiCategorization=true` | — | OpenAI API key for GPT-based categorization. **Secret — never commit.** |
 | `Categorization:OpenAiModel` | `string` | No | `"gpt-4o-mini"` | OpenAI model name to use for categorization. Only relevant when `UseAiCategorization=true`. |
 | `Categorization:OpenAiTimeoutSeconds` | `int` | No | `10` | Timeout for OpenAI API calls in seconds. Only relevant when `UseAiCategorization=true`. |
