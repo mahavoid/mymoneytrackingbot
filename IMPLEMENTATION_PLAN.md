@@ -96,15 +96,20 @@
 
 ### 2.2 Application Layer (`MyMoneyTrackingBot.Application`)
 
+#### 2.2.1 Service Interfaces and DTOs
 - [ ] Application interfaces: `ICategorizationService`, `IMessageParser`, `IUnitOfWork`
 - [ ] DTOs: `UserDto`, `PurchaseDto`, `BudgetDto`, `SummaryDto`, `ParseResult`
 - [ ] `AddApplication(IServiceCollection)` extension method
+
+#### 2.2.2 Service Implementations (In-Memory / Mock)
 - [ ] Service implementations:
   - [ ] `UserService.EnsureUserExistsAsync`
   - [ ] `PurchaseService.RecordPurchaseAsync`
   - [ ] `PurchaseService.DeletePurchaseByMessageAsync`
   - [ ] `BudgetService.CreateBudgetAsync`
   - [ ] `BudgetService.GetBudgetSummaryAsync` _(MVP summary — total spend per category)_
+
+#### 2.2.3 Additional Application Logic
 - [ ] Auto-create personal budget logic inside `PurchaseService.RecordPurchaseAsync` (first purchase path)
 - [ ] Unit tests in `Application.Tests` — mock all interfaces with `NSubstitute` (or `Moq`); test every service method for happy path and error cases
 
