@@ -85,11 +85,11 @@ A **Budget** is the central grouping unit. Each purchase belongs to a budget, no
 
 Defined in Domain, implemented in Infrastructure:
 
-- `IUserRepository` — `GetByTelegramUserIdAsync`, `UpsertAsync`
-- `IChatRepository` — `UpsertAsync`, `GetByTelegramChatIdAsync`, `SetActiveBudgetAsync(chatId, budgetId)`
-- `IPurchaseRepository` — `CreateAsync`, `GetByIdAsync`, `DeleteAsync`
-- `ICategoryRepository` — `GetByChatBudgetAsync`
-- `IBudgetRepository` — `CreateAsync`, `AddMemberAsync`, `GetByIdAsync`, `GetActiveBudgetForChatAsync(chatId)`, `GetPersonalBudgetForUserAsync(userId)`
+- `IUserRepository` — `GetByTelegramUserId`, `Upsert`
+- `IChatRepository` — `Upsert`, `GetByTelegramChatId`, `SetActiveBudget(chatId, budgetId)`
+- `IPurchaseRepository` — `Create`, `GetById`, `Delete`
+- `ICategoryRepository` — `GetByBudget`
+- `IBudgetRepository` — `Create`, `AddMember`, `GetById`, `GetActiveBudgetForChat(chatId)`, `GetPersonalBudgetForUser(userId)`
 
 ---
 
@@ -111,7 +111,7 @@ Defined in Application, implemented in Infrastructure:
 
 - `IPurchaseCategorizationService` — `Task<Category> CategorizePurchaseAsync(string label)`
 - `IMessageParser` — `ParseResult? Parse(string text)` → `(decimal Amount, string Label, string? Comment)?`
-- `IUnitOfWork` — wraps `NpgsqlConnection` and `NpgsqlTransaction` lifetime; used by all service methods (`UserService`, `PurchaseService`, `BudgetService`) to ensure multi-step writes are atomic
+- `IUnitOfWork` — wraps `NpgsqlConnection` and `NpgsqlTransaction` lifetime; used by all service methods (`UserService`, `PurchaseService`, `BudgetService`) to ensure multi-step writes are atomic; exposes `Begin`, `Commit`, `Rollback`
 
 DTOs and result types belong to the Application layer and are the only objects crossing the Application → API boundary.
 

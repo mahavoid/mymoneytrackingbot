@@ -5,10 +5,10 @@ namespace MyMoneyTrackingBot.Domain.Repositories;
 
 public interface IUserRepository
 {
-    Task<Option<User>> GetByTelegramUserIdAsync(
+    Task<Option<User>> GetByTelegramUserId(
         long telegramUserId,
         CancellationToken ct = default);
-    Task<User> UpsertAsync(
+    Task<User> Upsert(
         long telegramUserId,
         Option<string> telegramUsername,
         Option<long> personalChatId,

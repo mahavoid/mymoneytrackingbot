@@ -5,7 +5,7 @@ namespace MyMoneyTrackingBot.Application.Abstractions;
 
 public interface IUserService
 {
-    Task<UserDto> EnsureUserExistsAsync(
+    Task<UserDto> EnsureUserExists(
         long telegramUserId,
         Option<string> telegramUsername,
         Option<long> personalChatId,

@@ -5,25 +5,25 @@ namespace MyMoneyTrackingBot.Domain.Repositories;
 
 public interface IBudgetRepository
 {
-    Task<Option<Budget>> GetByIdAsync(
+    Task<Option<Budget>> GetById(
         Guid id,
         CancellationToken ct = default);
-    Task<Option<Budget>> GetActiveBudgetForChatAsync(
+    Task<Option<Budget>> GetActiveBudgetForChat(
         Guid chatId,
         CancellationToken ct = default);
-    Task<Option<Budget>> GetPersonalBudgetForUserAsync(
+    Task<Option<Budget>> GetPersonalBudgetForUser(
         Guid userId,
         CancellationToken ct = default);
-    Task<Budget> CreateAsync(
+    Task<Budget> Create(
         Budget budget,
         CancellationToken ct = default);
-    Task AddMemberAsync(
+    Task AddMember(
         BudgetMember member,
         CancellationToken ct = default);
-    Task<IReadOnlyList<BudgetMember>> GetMembersAsync(
+    Task<IReadOnlyList<BudgetMember>> GetMembers(
         Guid budgetId,
         CancellationToken ct = default);
-    Task<bool> IsMemberAsync(
+    Task<bool> IsMember(
         Guid budgetId,
         Guid userId,
         CancellationToken ct = default);

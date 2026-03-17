@@ -36,7 +36,7 @@ internal sealed class PurchaseService : IPurchaseService
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<PurchaseDto> RecordPurchaseAsync(
+    public async Task<PurchaseDto> RecordPurchase(
         long telegramUserId,
         long telegramChatId,
         bool isGroup,
@@ -47,10 +47,10 @@ internal sealed class PurchaseService : IPurchaseService
         long telegramMessageId,
         CancellationToken ct = default)
     {
-        await _unitOfWork.BeginAsync(ct);
+        await _unitOfWork.Begin(ct);
         try
         {
-            var userOption = await _userRepository.GetByTelegramUserIdAsync(
+            var userOption = await _userRepository.GetByTelegramUserId(
                 telegramUserId: telegramUserId,
                 ct: ct);
 
@@ -58,18 +58,18 @@ internal sealed class PurchaseService : IPurchaseService
                 some: u => u,
                 none: () => throw new UserNotFoundException(telegramUserId));
 
-            var chat = await _chatRepository.UpsertAsync(
+            var chat = await _chatRepository.Upsert(
                 telegramChatId: telegramChatId,
                 isGroup: isGroup,
                 title: chatTitle,
                 ct: ct);
 
-            var budget = await EnsureActiveBudgetAsync(
+            var budget = await EnsureActiveBudget(
                 userId: user.Id,
                 chatId: chat.Id,
                 ct: ct);
 
-            var category = await _categorizationService.CategorizePurchaseAsync(
+            var category = await _categorizationService.CategorizePurchase(
                 label: label,
                 ct: ct);
 
@@ -83,11 +83,11 @@ internal sealed class PurchaseService : IPurchaseService
                 comment: comment,
                 telegramMessageId: telegramMessageId);
 
-            var savedPurchase = await _purchaseRepository.CreateAsync(
+            var savedPurchase = await _purchaseRepository.Create(
                 purchase: purchase,
                 ct: ct);
 
-            await _unitOfWork.CommitAsync(ct);
+            await _unitOfWork.Commit(ct);
 
             return new PurchaseDto(
                 Id: savedPurchase.Id,
@@ -105,18 +105,18 @@ internal sealed class PurchaseService : IPurchaseService
         }
         catch
         {
-            await _unitOfWork.RollbackAsync(ct);
+            await _unitOfWork.Rollback(ct);
             throw;
         }
     }
 
-    public async Task<int> DeletePurchaseByMessageAsync(
+    public async Task<int> DeletePurchaseByMessage(
         long telegramChatId,
         long referencedMessageId,
         long requestingTelegramUserId,
         CancellationToken ct = default)
     {
-        var requestingUser = await _userRepository.GetByTelegramUserIdAsync(
+        var requestingUser = await _userRepository.GetByTelegramUserId(
             telegramUserId: requestingTelegramUserId,
             ct: ct);
 
@@ -128,7 +128,7 @@ internal sealed class PurchaseService : IPurchaseService
             telegramChatId: telegramChatId,
             telegramMessageId: referencedMessageId);
 
-        var purchases = await _purchaseRepository.GetByMessageReferenceAsync(
+        var purchases = await _purchaseRepository.GetByMessageReference(
             reference: reference,
             ct: ct);
 
@@ -138,7 +138,7 @@ internal sealed class PurchaseService : IPurchaseService
                 telegramMessageId: referencedMessageId);
 
         var budgetId = purchases[0].BudgetId;
-        var isMember = await _budgetRepository.IsMemberAsync(
+        var isMember = await _budgetRepository.IsMember(
             budgetId: budgetId,
             userId: userId,
             ct: ct);
@@ -147,39 +147,39 @@ internal sealed class PurchaseService : IPurchaseService
             throw new ForbiddenException(
                 $"User {requestingTelegramUserId} is not a member of budget {budgetId}.");
 
-        return await _purchaseRepository.DeleteByMessageReferenceAsync(
+        return await _purchaseRepository.DeleteByMessageReference(
             reference: reference,
             ct: ct);
     }
 
-    private async Task<Budget> EnsureActiveBudgetAsync(
+    private async Task<Budget> EnsureActiveBudget(
         Guid userId,
         Guid chatId,
         CancellationToken ct)
     {
-        var activeBudget = await _budgetRepository.GetActiveBudgetForChatAsync(
+        var activeBudget = await _budgetRepository.GetActiveBudgetForChat(
             chatId: chatId,
             ct: ct);
 
         return await activeBudget.Match(
             some: budget => Task.FromResult(budget),
-            none: () => FindOrCreatePersonalBudgetAndLinkAsync(userId: userId, chatId: chatId, ct: ct));
+            none: () => FindOrCreatePersonalBudgetAndLink(userId: userId, chatId: chatId, ct: ct));
     }
 
-    private async Task<Budget> FindOrCreatePersonalBudgetAndLinkAsync(
+    private async Task<Budget> FindOrCreatePersonalBudgetAndLink(
         Guid userId,
         Guid chatId,
         CancellationToken ct)
     {
-        var existingPersonal = await _budgetRepository.GetPersonalBudgetForUserAsync(
+        var existingPersonal = await _budgetRepository.GetPersonalBudgetForUser(
             userId: userId,
             ct: ct);
 
         var budget = await existingPersonal.Match(
             some: b => Task.FromResult(b),
-            none: () => CreatePersonalBudgetAsync(userId: userId, ct: ct));
+            none: () => CreatePersonalBudget(userId: userId, ct: ct));
 
-        await _chatRepository.SetActiveBudgetAsync(
+        await _chatRepository.SetActiveBudget(
             chatId: chatId,
             budgetId: budget.Id,
             ct: ct);
@@ -187,13 +187,13 @@ internal sealed class PurchaseService : IPurchaseService
         return budget;
     }
 
-    private async Task<Budget> CreatePersonalBudgetAsync(
+    private async Task<Budget> CreatePersonalBudget(
         Guid userId,
         CancellationToken ct)
     {
         var budget = Budget.CreatePersonal(ownerId: userId);
 
-        var savedBudget = await _budgetRepository.CreateAsync(
+        var savedBudget = await _budgetRepository.Create(
             budget: budget,
             ct: ct);
 
@@ -201,7 +201,7 @@ internal sealed class PurchaseService : IPurchaseService
             budgetId: savedBudget.Id,
             userId: userId);
 
-        await _budgetRepository.AddMemberAsync(
+        await _budgetRepository.AddMember(
             member: ownerMember,
             ct: ct);
 

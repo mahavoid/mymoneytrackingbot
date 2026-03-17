@@ -18,22 +18,22 @@ internal sealed class UserService : IUserService
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<UserDto> EnsureUserExistsAsync(
+    public async Task<UserDto> EnsureUserExists(
         long telegramUserId,
         Option<string> telegramUsername,
         Option<long> personalChatId,
         CancellationToken ct = default)
     {
-        await _unitOfWork.BeginAsync(ct);
+        await _unitOfWork.Begin(ct);
         try
         {
-            var user = await _userRepository.UpsertAsync(
+            var user = await _userRepository.Upsert(
                 telegramUserId: telegramUserId,
                 telegramUsername: telegramUsername,
                 personalChatId: personalChatId,
                 ct: ct);
 
-            await _unitOfWork.CommitAsync(ct);
+            await _unitOfWork.Commit(ct);
 
             return new UserDto(
                 Id: user.Id,
@@ -44,7 +44,7 @@ internal sealed class UserService : IUserService
         }
         catch
         {
-            await _unitOfWork.RollbackAsync(ct);
+            await _unitOfWork.Rollback(ct);
             throw;
         }
     }

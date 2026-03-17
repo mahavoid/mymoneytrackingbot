@@ -5,15 +5,15 @@ namespace MyMoneyTrackingBot.Domain.Repositories;
 
 public interface IChatRepository
 {
-    Task<Chat> UpsertAsync(
+    Task<Chat> Upsert(
         long telegramChatId,
         bool isGroup,
         Option<string> title,
         CancellationToken ct = default);
-    Task<Option<Chat>> GetByTelegramChatIdAsync(
+    Task<Option<Chat>> GetByTelegramChatId(
         long telegramChatId,
         CancellationToken ct = default);
-    Task SetActiveBudgetAsync(
+    Task SetActiveBudget(
         Guid chatId,
         Guid budgetId,
         CancellationToken ct = default);

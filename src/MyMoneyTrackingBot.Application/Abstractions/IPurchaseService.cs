@@ -5,7 +5,7 @@ namespace MyMoneyTrackingBot.Application.Abstractions;
 
 public interface IPurchaseService
 {
-    Task<PurchaseDto> RecordPurchaseAsync(
+    Task<PurchaseDto> RecordPurchase(
         long telegramUserId,
         long telegramChatId,
         bool isGroup,
@@ -16,7 +16,7 @@ public interface IPurchaseService
         long telegramMessageId,
         CancellationToken ct = default);
 
-    Task<int> DeletePurchaseByMessageAsync(
+    Task<int> DeletePurchaseByMessage(
         long telegramChatId,
         long referencedMessageId,
         long requestingTelegramUserId,

@@ -4,7 +4,7 @@ namespace MyMoneyTrackingBot.Application.Abstractions;
 
 public interface IPurchaseCategorizationService
 {
-    Task<Category> CategorizePurchaseAsync(
+    Task<Category> CategorizePurchase(
         string label,
         CancellationToken ct = default);
 }
