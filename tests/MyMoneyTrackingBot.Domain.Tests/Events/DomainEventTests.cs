@@ -1,3 +1,4 @@
+using FluentAssertions;
 using MyMoneyTrackingBot.Domain.Entities;
 using MyMoneyTrackingBot.Domain.Events;
 
@@ -15,6 +16,7 @@ public class DomainEventTests
     [Fact]
     public void PurchaseCreatedEvent_SetsAllProperties()
     {
+        // Act
         var evt = new PurchaseCreatedEvent(
             PurchaseId: PurchaseId,
             BudgetId: BudgetId,
@@ -23,17 +25,19 @@ public class DomainEventTests
             Label: "groceries",
             OccurredAt: OccurredAt);
 
-        Assert.Equal(PurchaseId, evt.PurchaseId);
-        Assert.Equal(BudgetId, evt.BudgetId);
-        Assert.Equal(UserId, evt.UserId);
-        Assert.Equal(99.50m, evt.Amount);
-        Assert.Equal("groceries", evt.Label);
-        Assert.Equal(OccurredAt, evt.OccurredAt);
+        // Assert
+        evt.PurchaseId.Should().Be(PurchaseId);
+        evt.BudgetId.Should().Be(BudgetId);
+        evt.UserId.Should().Be(UserId);
+        evt.Amount.Should().Be(99.50m);
+        evt.Label.Should().Be("groceries");
+        evt.OccurredAt.Should().Be(OccurredAt);
     }
 
     [Fact]
     public void PurchaseCreatedEvent_WithSameValues_AreEqual()
     {
+        // Arrange
         var a = new PurchaseCreatedEvent(
             PurchaseId: PurchaseId,
             BudgetId: BudgetId,
@@ -50,12 +54,14 @@ public class DomainEventTests
             Label: "coffee",
             OccurredAt: OccurredAt);
 
-        Assert.Equal(a, b);
+        // Assert
+        a.Should().Be(b);
     }
 
     [Fact]
     public void PurchaseCreatedEvent_WithDifferentValues_AreNotEqual()
     {
+        // Arrange
         var a = new PurchaseCreatedEvent(
             PurchaseId: PurchaseId,
             BudgetId: BudgetId,
@@ -72,12 +78,14 @@ public class DomainEventTests
             Label: "coffee",
             OccurredAt: OccurredAt);
 
-        Assert.NotEqual(a, b);
+        // Assert
+        a.Should().NotBe(b);
     }
 
     [Fact]
     public void PurchaseCreatedEvent_IsDomainEvent()
     {
+        // Act
         var evt = new PurchaseCreatedEvent(
             PurchaseId: PurchaseId,
             BudgetId: BudgetId,
@@ -86,7 +94,8 @@ public class DomainEventTests
             Label: "coffee",
             OccurredAt: OccurredAt);
 
-        Assert.IsAssignableFrom<DomainEvent>(evt);
+        // Assert
+        evt.Should().BeAssignableTo<DomainEvent>();
     }
 
     // PurchaseDeletedEvent
@@ -94,21 +103,24 @@ public class DomainEventTests
     [Fact]
     public void PurchaseDeletedEvent_SetsAllProperties()
     {
+        // Act
         var evt = new PurchaseDeletedEvent(
             PurchaseId: PurchaseId,
             BudgetId: BudgetId,
             UserId: UserId,
             OccurredAt: OccurredAt);
 
-        Assert.Equal(PurchaseId, evt.PurchaseId);
-        Assert.Equal(BudgetId, evt.BudgetId);
-        Assert.Equal(UserId, evt.UserId);
-        Assert.Equal(OccurredAt, evt.OccurredAt);
+        // Assert
+        evt.PurchaseId.Should().Be(PurchaseId);
+        evt.BudgetId.Should().Be(BudgetId);
+        evt.UserId.Should().Be(UserId);
+        evt.OccurredAt.Should().Be(OccurredAt);
     }
 
     [Fact]
     public void PurchaseDeletedEvent_WithSameValues_AreEqual()
     {
+        // Arrange
         var a = new PurchaseDeletedEvent(
             PurchaseId: PurchaseId,
             BudgetId: BudgetId,
@@ -121,19 +133,22 @@ public class DomainEventTests
             UserId: UserId,
             OccurredAt: OccurredAt);
 
-        Assert.Equal(a, b);
+        // Assert
+        a.Should().Be(b);
     }
 
     [Fact]
     public void PurchaseDeletedEvent_IsDomainEvent()
     {
+        // Act
         var evt = new PurchaseDeletedEvent(
             PurchaseId: PurchaseId,
             BudgetId: BudgetId,
             UserId: UserId,
             OccurredAt: OccurredAt);
 
-        Assert.IsAssignableFrom<DomainEvent>(evt);
+        // Assert
+        evt.Should().BeAssignableTo<DomainEvent>();
     }
 
     // BudgetMemberAddedEvent
@@ -141,21 +156,24 @@ public class DomainEventTests
     [Fact]
     public void BudgetMemberAddedEvent_SetsAllProperties()
     {
+        // Act
         var evt = new BudgetMemberAddedEvent(
             BudgetId: BudgetId,
             UserId: UserId,
             Role: BudgetMemberRole.Contributor,
             OccurredAt: OccurredAt);
 
-        Assert.Equal(BudgetId, evt.BudgetId);
-        Assert.Equal(UserId, evt.UserId);
-        Assert.Equal(BudgetMemberRole.Contributor, evt.Role);
-        Assert.Equal(OccurredAt, evt.OccurredAt);
+        // Assert
+        evt.BudgetId.Should().Be(BudgetId);
+        evt.UserId.Should().Be(UserId);
+        evt.Role.Should().Be(BudgetMemberRole.Contributor);
+        evt.OccurredAt.Should().Be(OccurredAt);
     }
 
     [Fact]
     public void BudgetMemberAddedEvent_WithSameValues_AreEqual()
     {
+        // Arrange
         var a = new BudgetMemberAddedEvent(
             BudgetId: BudgetId,
             UserId: UserId,
@@ -168,12 +186,14 @@ public class DomainEventTests
             Role: BudgetMemberRole.Owner,
             OccurredAt: OccurredAt);
 
-        Assert.Equal(a, b);
+        // Assert
+        a.Should().Be(b);
     }
 
     [Fact]
     public void BudgetMemberAddedEvent_WithDifferentRole_AreNotEqual()
     {
+        // Arrange
         var a = new BudgetMemberAddedEvent(
             BudgetId: BudgetId,
             UserId: UserId,
@@ -186,18 +206,21 @@ public class DomainEventTests
             Role: BudgetMemberRole.Contributor,
             OccurredAt: OccurredAt);
 
-        Assert.NotEqual(a, b);
+        // Assert
+        a.Should().NotBe(b);
     }
 
     [Fact]
     public void BudgetMemberAddedEvent_IsDomainEvent()
     {
+        // Act
         var evt = new BudgetMemberAddedEvent(
             BudgetId: BudgetId,
             UserId: UserId,
             Role: BudgetMemberRole.Contributor,
             OccurredAt: OccurredAt);
 
-        Assert.IsAssignableFrom<DomainEvent>(evt);
+        // Assert
+        evt.Should().BeAssignableTo<DomainEvent>();
     }
 }

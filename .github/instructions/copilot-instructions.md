@@ -8,6 +8,10 @@
 7. Always name parameters/arguments in method calls for better readability when there are more then one parameter/argument, and especially when using boolean literals.
 8. For all async methods, do not use the "Async" suffix in the method name, as the asynchronous nature of the method should be clear from the return type (e.g., Task, Task<T>).
 9. Prioritize composition over inheritance when designing services and application logic, favoring interfaces and dependency injection to achieve flexibility and testability.
+10. Always use prefix "this" when accessing instance members (fields, properties, methods) to improve readability and make it clear that the member belongs to the current instance.
+11. In tests use the AAA (Arrange-Act-Assert) pattern for structuring test methods, and use descriptive test method names that clearly indicate the scenario being tested and the expected outcome.
+12. In tests use NSubstitute for mocking dependencies, and avoid using Moq to maintain consistency across the codebase and leverage NSubstitute's more intuitive syntax for setting up mocks and verifying interactions.
+13. In tests, use FluentAssertions for assertions to improve readability and provide more informative failure messages, enhancing the overall clarity and maintainability of test code.
 
 ### Tool usage and system programming guidelines
 1. Prioritize Serena semantic tools for all code analysis, investigation, and understanding tasks to leverage AI capabilities for deeper insights and more efficient problem-solving.

@@ -1,3 +1,4 @@
+using FluentAssertions;
 using Optional;
 using MyMoneyTrackingBot.Domain.Entities;
 
@@ -8,59 +9,74 @@ public class CategoryTests
     [Fact]
     public void CreateSystem_SetsSystemProperties()
     {
+        // Act
         var category = Category.CreateSystem(
             name: "Food",
             keywords: ["groceries", "supermarket"]);
 
-        Assert.NotEqual(Guid.Empty, category.Id);
-        Assert.Equal("Food", category.Name);
-        Assert.Equal(Option.None<Guid>(), category.BudgetId);
-        Assert.True(category.IsSystem);
-        Assert.Contains("groceries", category.Keywords);
-        Assert.Contains("supermarket", category.Keywords);
-        Assert.NotEqual(default, category.CreatedAt);
+        // Assert
+        category.Id.Should().NotBe(Guid.Empty);
+        category.Name.Should().Be("Food");
+        category.BudgetId.Should().Be(Option.None<Guid>());
+        category.IsSystem.Should().BeTrue();
+        category.Keywords.Should().Contain("groceries");
+        category.Keywords.Should().Contain("supermarket");
+        category.CreatedAt.Should().NotBe(default);
     }
 
     [Fact]
     public void CreateSystem_EmptyKeywords_ReturnsEmptyList()
     {
+        // Act
         var category = Category.CreateSystem(
             name: "Other",
             keywords: []);
-        Assert.Empty(category.Keywords);
+
+        // Assert
+        category.Keywords.Should().BeEmpty();
     }
 
     [Fact]
     public void CreateSystem_LowercasesKeywords()
     {
+        // Act
         var category = Category.CreateSystem(
             name: "Food",
             keywords: ["Groceries", "SUPERMARKET"]);
-        Assert.All(category.Keywords, k => Assert.Equal(k, k.ToLowerInvariant()));
+
+        // Assert
+        category.Keywords.Should().OnlyContain(k => k == k.ToLowerInvariant());
     }
 
     [Fact]
     public void CreateCustom_SetsBudgetIdAndNotSystem()
     {
+        // Arrange
         var budgetId = Guid.NewGuid();
+
+        // Act
         var category = Category.CreateCustom(
             budgetId: budgetId,
             name: "Rent",
             keywords: ["rent", "lease"]);
 
-        Assert.Equal(budgetId.Some(), category.BudgetId);
-        Assert.False(category.IsSystem);
-        Assert.Contains("rent", category.Keywords);
+        // Assert
+        category.BudgetId.Should().Be(budgetId.Some());
+        category.IsSystem.Should().BeFalse();
+        category.Keywords.Should().Contain("rent");
     }
 
     [Fact]
     public void CreateCustom_WithEmptyBudgetId_ThrowsArgumentException()
     {
-        Assert.Throws<ArgumentException>(() =>
-            Category.CreateCustom(
-                budgetId: Guid.Empty,
-                name: "Test",
-                keywords: []));
+        // Act
+        var act = () => Category.CreateCustom(
+            budgetId: Guid.Empty,
+            name: "Test",
+            keywords: []);
+
+        // Assert
+        act.Should().Throw<ArgumentException>();
     }
 
     [Theory]
@@ -68,9 +84,13 @@ public class CategoryTests
     [InlineData("  ")]
     public void CreateSystem_WithEmptyOrWhitespaceName_ThrowsArgumentException(string name)
     {
-        Assert.Throws<ArgumentException>(() => Category.CreateSystem(
+        // Act
+        var act = () => Category.CreateSystem(
             name: name,
-            keywords: []));
+            keywords: []);
+
+        // Assert
+        act.Should().Throw<ArgumentException>();
     }
 
     [Theory]
@@ -78,19 +98,28 @@ public class CategoryTests
     [InlineData("  ")]
     public void CreateCustom_WithEmptyOrWhitespaceName_ThrowsArgumentException(string name)
     {
+        // Arrange
         var budgetId = Guid.NewGuid();
-        Assert.Throws<ArgumentException>(() => Category.CreateCustom(
+
+        // Act
+        var act = () => Category.CreateCustom(
             budgetId: budgetId,
             name: name,
-            keywords: []));
+            keywords: []);
+
+        // Assert
+        act.Should().Throw<ArgumentException>();
     }
 
     [Fact]
     public void CreateSystem_TrimsName()
     {
+        // Act
         var category = Category.CreateSystem(
             name: "  Food  ",
             keywords: []);
-        Assert.Equal("Food", category.Name);
+
+        // Assert
+        category.Name.Should().Be("Food");
     }
 }

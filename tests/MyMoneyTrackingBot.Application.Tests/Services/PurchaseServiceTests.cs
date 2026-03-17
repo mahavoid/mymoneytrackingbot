@@ -1,3 +1,4 @@
+using FluentAssertions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Optional;
@@ -42,22 +43,22 @@ public sealed class PurchaseServiceTests
 
     public PurchaseServiceTests()
     {
-        sut = new PurchaseService(
-            userRepository: userRepository,
-            chatRepository: chatRepository,
-            budgetRepository: budgetRepository,
-            purchaseRepository: purchaseRepository,
-            categoryRepository: categoryRepository,
-            categorizationService: categorizationService,
-            unitOfWork: unitOfWork);
+        this.sut = new PurchaseService(
+            userRepository: this.userRepository,
+            chatRepository: this.chatRepository,
+            budgetRepository: this.budgetRepository,
+            purchaseRepository: this.purchaseRepository,
+            categoryRepository: this.categoryRepository,
+            categorizationService: this.categorizationService,
+            unitOfWork: this.unitOfWork);
 
-        userRepository
+        this.userRepository
             .GetByTelegramUserId(
                 telegramUserId: Arg.Any<long>(),
                 ct: Arg.Any<CancellationToken>())
             .Returns(DefaultUser.Some());
 
-        chatRepository
+        this.chatRepository
             .Upsert(
                 telegramChatId: Arg.Any<long>(),
                 isGroup: Arg.Any<bool>(),
@@ -65,26 +66,26 @@ public sealed class PurchaseServiceTests
                 ct: Arg.Any<CancellationToken>())
             .Returns(DefaultChat);
 
-        budgetRepository
+        this.budgetRepository
             .GetActiveBudgetForChat(
                 chatId: Arg.Any<Guid>(),
                 ct: Arg.Any<CancellationToken>())
             .Returns(DefaultBudget.Some());
 
-        categorizationService
+        this.categorizationService
             .CategorizePurchase(
                 label: Arg.Any<string>(),
                 ct: Arg.Any<CancellationToken>())
             .Returns(FoodCategory);
 
-        purchaseRepository
+        this.purchaseRepository
             .Create(
                 purchase: Arg.Any<Purchase>(),
                 ct: Arg.Any<CancellationToken>())
             .Returns(ci => ci.Arg<Purchase>());
 
         IReadOnlyList<Purchase> emptyPurchases = [];
-        purchaseRepository
+        this.purchaseRepository
             .GetByMessageReference(
                 reference: Arg.Any<MessageReference>(),
                 ct: Arg.Any<CancellationToken>())
@@ -96,7 +97,10 @@ public sealed class PurchaseServiceTests
     [Fact]
     public async Task RecordPurchase_ReturnsPurchaseDto_WhenActiveBudgetExists()
     {
-        var result = await sut.RecordPurchase(
+        // Arrange — constructor defaults provide happy-path setup
+
+        // Act
+        var result = await this.sut.RecordPurchase(
             telegramUserId: 100L,
             telegramChatId: 999L,
             isGroup: false,
@@ -106,17 +110,21 @@ public sealed class PurchaseServiceTests
             comment: Option.None<string>(),
             telegramMessageId: 42L);
 
-        Assert.Equal(500m, result.Amount);
-        Assert.Equal("groceries", result.Label);
-        Assert.Equal("Food", result.CategoryName);
-        Assert.Equal(DefaultBudget.Currency, result.Currency);
-        Assert.Equal(DefaultBudget.Id, result.BudgetId);
+        // Assert
+        result.Amount.Should().Be(500m);
+        result.Label.Should().Be("groceries");
+        result.CategoryName.Should().Be("Food");
+        result.Currency.Should().Be(DefaultBudget.Currency);
+        result.BudgetId.Should().Be(DefaultBudget.Id);
     }
 
     [Fact]
     public async Task RecordPurchase_BeginsAndCommitsTransaction()
     {
-        await sut.RecordPurchase(
+        // Arrange — constructor defaults provide happy-path setup
+
+        // Act
+        await this.sut.RecordPurchase(
             telegramUserId: 100L,
             telegramChatId: 999L,
             isGroup: false,
@@ -126,31 +134,34 @@ public sealed class PurchaseServiceTests
             comment: Option.None<string>(),
             telegramMessageId: 42L);
 
-        await unitOfWork.Received(1).Begin(Arg.Any<CancellationToken>());
-        await unitOfWork.Received(1).Commit(Arg.Any<CancellationToken>());
-        await unitOfWork.DidNotReceive().Rollback(Arg.Any<CancellationToken>());
+        // Assert
+        await this.unitOfWork.Received(1).Begin(Arg.Any<CancellationToken>());
+        await this.unitOfWork.Received(1).Commit(Arg.Any<CancellationToken>());
+        await this.unitOfWork.DidNotReceive().Rollback(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task RecordPurchase_AutoCreatesPersonalBudget_WhenNoActiveBudgetAndNoPersonalBudget()
     {
-        budgetRepository
+        // Arrange
+        this.budgetRepository
             .GetActiveBudgetForChat(
                 chatId: Arg.Any<Guid>(),
                 ct: Arg.Any<CancellationToken>())
             .Returns(Option.None<Budget>());
-        budgetRepository
+        this.budgetRepository
             .GetPersonalBudgetForUser(
                 userId: DefaultUser.Id,
                 ct: Arg.Any<CancellationToken>())
             .Returns(Option.None<Budget>());
-        budgetRepository
+        this.budgetRepository
             .Create(
                 budget: Arg.Any<Budget>(),
                 ct: Arg.Any<CancellationToken>())
             .Returns(ci => ci.Arg<Budget>());
 
-        await sut.RecordPurchase(
+        // Act
+        await this.sut.RecordPurchase(
             telegramUserId: 100L,
             telegramChatId: 999L,
             isGroup: false,
@@ -160,11 +171,12 @@ public sealed class PurchaseServiceTests
             comment: Option.None<string>(),
             telegramMessageId: 42L);
 
-        await budgetRepository.Received(1).Create(
+        // Assert
+        await this.budgetRepository.Received(1).Create(
             budget: Arg.Is<Budget>(b =>
                 b.OwnerId == DefaultUser.Id && b.Name == Budget.DefaultPersonalName),
             ct: Arg.Any<CancellationToken>());
-        await chatRepository.Received(1).SetActiveBudget(
+        await this.chatRepository.Received(1).SetActiveBudget(
             chatId: DefaultChat.Id,
             budgetId: Arg.Any<Guid>(),
             ct: Arg.Any<CancellationToken>());
@@ -173,19 +185,21 @@ public sealed class PurchaseServiceTests
     [Fact]
     public async Task RecordPurchase_ReusesPersonalBudget_WhenNoActiveBudgetButPersonalBudgetExists()
     {
+        // Arrange
         var personalBudget = Budget.CreatePersonal(ownerId: DefaultUser.Id);
-        budgetRepository
+        this.budgetRepository
             .GetActiveBudgetForChat(
                 chatId: Arg.Any<Guid>(),
                 ct: Arg.Any<CancellationToken>())
             .Returns(Option.None<Budget>());
-        budgetRepository
+        this.budgetRepository
             .GetPersonalBudgetForUser(
                 userId: DefaultUser.Id,
                 ct: Arg.Any<CancellationToken>())
             .Returns(personalBudget.Some());
 
-        await sut.RecordPurchase(
+        // Act
+        await this.sut.RecordPurchase(
             telegramUserId: 100L,
             telegramChatId: 999L,
             isGroup: false,
@@ -195,10 +209,11 @@ public sealed class PurchaseServiceTests
             comment: Option.None<string>(),
             telegramMessageId: 42L);
 
-        await budgetRepository.DidNotReceive().Create(
+        // Assert
+        await this.budgetRepository.DidNotReceive().Create(
             budget: Arg.Any<Budget>(),
             ct: Arg.Any<CancellationToken>());
-        await chatRepository.Received(1).SetActiveBudget(
+        await this.chatRepository.Received(1).SetActiveBudget(
             chatId: DefaultChat.Id,
             budgetId: personalBudget.Id,
             ct: Arg.Any<CancellationToken>());
@@ -207,46 +222,53 @@ public sealed class PurchaseServiceTests
     [Fact]
     public async Task RecordPurchase_ThrowsUserNotFoundException_WhenUserNotFound()
     {
-        userRepository
+        // Arrange
+        this.userRepository
             .GetByTelegramUserId(
                 telegramUserId: Arg.Any<long>(),
                 ct: Arg.Any<CancellationToken>())
             .Returns(Option.None<User>());
 
-        await Assert.ThrowsAsync<UserNotFoundException>(() =>
-            sut.RecordPurchase(
-                telegramUserId: 100L,
-                telegramChatId: 999L,
-                isGroup: false,
-                chatTitle: Option.None<string>(),
-                amount: 500m,
-                label: "groceries",
-                comment: Option.None<string>(),
-                telegramMessageId: 42L));
+        // Act
+        var act = () => this.sut.RecordPurchase(
+            telegramUserId: 100L,
+            telegramChatId: 999L,
+            isGroup: false,
+            chatTitle: Option.None<string>(),
+            amount: 500m,
+            label: "groceries",
+            comment: Option.None<string>(),
+            telegramMessageId: 42L);
+
+        // Assert
+        await act.Should().ThrowAsync<UserNotFoundException>();
     }
 
     [Fact]
     public async Task RecordPurchase_RollsBack_WhenExceptionOccurs()
     {
-        purchaseRepository
+        // Arrange
+        this.purchaseRepository
             .Create(
                 purchase: Arg.Any<Purchase>(),
                 ct: Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("db error"));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            sut.RecordPurchase(
-                telegramUserId: 100L,
-                telegramChatId: 999L,
-                isGroup: false,
-                chatTitle: Option.None<string>(),
-                amount: 500m,
-                label: "groceries",
-                comment: Option.None<string>(),
-                telegramMessageId: 42L));
+        // Act
+        var act = () => this.sut.RecordPurchase(
+            telegramUserId: 100L,
+            telegramChatId: 999L,
+            isGroup: false,
+            chatTitle: Option.None<string>(),
+            amount: 500m,
+            label: "groceries",
+            comment: Option.None<string>(),
+            telegramMessageId: 42L);
 
-        await unitOfWork.Received(1).Rollback(Arg.Any<CancellationToken>());
-        await unitOfWork.DidNotReceive().Commit(Arg.Any<CancellationToken>());
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        await this.unitOfWork.Received(1).Rollback(Arg.Any<CancellationToken>());
+        await this.unitOfWork.DidNotReceive().Commit(Arg.Any<CancellationToken>());
     }
 
     // ── DeletePurchaseByMessage ──────────────────────────────────────────
@@ -254,88 +276,103 @@ public sealed class PurchaseServiceTests
     [Fact]
     public async Task DeletePurchaseByMessage_ReturnsDeletedCount_WhenMemberAndPurchasesExist()
     {
+        // Arrange
         var purchase = BuildPurchase(
             userId: DefaultUser.Id,
             chatId: DefaultChat.Id,
             budgetId: DefaultBudget.Id);
         IReadOnlyList<Purchase> purchases = [purchase];
-        purchaseRepository
+        this.purchaseRepository
             .GetByMessageReference(
                 reference: Arg.Any<MessageReference>(),
                 ct: Arg.Any<CancellationToken>())
             .Returns(purchases);
-        budgetRepository
+        this.budgetRepository
             .IsMember(
                 budgetId: DefaultBudget.Id,
                 userId: DefaultUser.Id,
                 ct: Arg.Any<CancellationToken>())
             .Returns(true);
-        purchaseRepository
+        this.purchaseRepository
             .DeleteByMessageReference(
                 reference: Arg.Any<MessageReference>(),
                 ct: Arg.Any<CancellationToken>())
             .Returns(1);
 
-        var count = await sut.DeletePurchaseByMessage(
+        // Act
+        var count = await this.sut.DeletePurchaseByMessage(
             telegramChatId: 999L,
             referencedMessageId: 42L,
             requestingTelegramUserId: 100L);
 
-        Assert.Equal(1, count);
+        // Assert
+        count.Should().Be(1);
     }
 
     [Fact]
     public async Task DeletePurchaseByMessage_ThrowsUserNotFoundException_WhenUserNotFound()
     {
-        userRepository
+        // Arrange
+        this.userRepository
             .GetByTelegramUserId(
                 telegramUserId: Arg.Any<long>(),
                 ct: Arg.Any<CancellationToken>())
             .Returns(Option.None<User>());
 
-        await Assert.ThrowsAsync<UserNotFoundException>(() =>
-            sut.DeletePurchaseByMessage(
-                telegramChatId: 999L,
-                referencedMessageId: 42L,
-                requestingTelegramUserId: 100L));
+        // Act
+        var act = () => this.sut.DeletePurchaseByMessage(
+            telegramChatId: 999L,
+            referencedMessageId: 42L,
+            requestingTelegramUserId: 100L);
+
+        // Assert
+        await act.Should().ThrowAsync<UserNotFoundException>();
     }
 
     [Fact]
     public async Task DeletePurchaseByMessage_ThrowsPurchaseNotFoundException_WhenNoPurchasesExist()
     {
-        // constructor default: GetByMessageReference returns empty list
-        await Assert.ThrowsAsync<PurchaseNotFoundException>(() =>
-            sut.DeletePurchaseByMessage(
-                telegramChatId: 999L,
-                referencedMessageId: 42L,
-                requestingTelegramUserId: 100L));
+        // Arrange — constructor default: GetByMessageReference returns empty list
+
+        // Act
+        var act = () => this.sut.DeletePurchaseByMessage(
+            telegramChatId: 999L,
+            referencedMessageId: 42L,
+            requestingTelegramUserId: 100L);
+
+        // Assert
+        await act.Should().ThrowAsync<PurchaseNotFoundException>();
     }
 
     [Fact]
     public async Task DeletePurchaseByMessage_ThrowsForbiddenException_WhenNotBudgetMember()
     {
+        // Arrange
         var purchase = BuildPurchase(
             userId: DefaultUser.Id,
             chatId: DefaultChat.Id,
             budgetId: DefaultBudget.Id);
         IReadOnlyList<Purchase> purchases = [purchase];
-        purchaseRepository
+        this.purchaseRepository
             .GetByMessageReference(
                 reference: Arg.Any<MessageReference>(),
                 ct: Arg.Any<CancellationToken>())
             .Returns(purchases);
-        budgetRepository
+        this.budgetRepository
             .IsMember(
                 budgetId: Arg.Any<Guid>(),
                 userId: Arg.Any<Guid>(),
                 ct: Arg.Any<CancellationToken>())
             .Returns(false);
 
-        await Assert.ThrowsAsync<ForbiddenException>(() =>
-            sut.DeletePurchaseByMessage(
-                telegramChatId: 999L,
-                referencedMessageId: 42L,
-                requestingTelegramUserId: 100L));
+        // Act
+        var act = () => this.sut.DeletePurchaseByMessage(
+            telegramChatId: 999L,
+            referencedMessageId: 42L,
+            requestingTelegramUserId: 100L);
+
+        // Assert
+        await act.Should().ThrowAsync<ForbiddenException>();
     }
 
     private static Purchase BuildPurchase(Guid userId, Guid chatId, Guid budgetId) =>

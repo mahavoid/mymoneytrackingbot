@@ -1,3 +1,4 @@
+using FluentAssertions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Optional;
@@ -16,19 +17,20 @@ public sealed class UserServiceTests
 
     public UserServiceTests()
     {
-        sut = new UserService(
-            userRepository: userRepository,
-            unitOfWork: unitOfWork);
+        this.sut = new UserService(
+            userRepository: this.userRepository,
+            unitOfWork: this.unitOfWork);
     }
 
     [Fact]
     public async Task EnsureUserExists_ReturnsDto_WithCorrectFields()
     {
+        // Arrange
         var user = User.Create(
             telegramUserId: 100L,
             telegramUsername: "alice".Some(),
             personalChatId: Option.None<long>());
-        userRepository
+        this.userRepository
             .Upsert(
                 telegramUserId: Arg.Any<long>(),
                 telegramUsername: Arg.Any<Option<string>>(),
@@ -36,25 +38,28 @@ public sealed class UserServiceTests
                 ct: Arg.Any<CancellationToken>())
             .Returns(user);
 
-        var result = await sut.EnsureUserExists(
+        // Act
+        var result = await this.sut.EnsureUserExists(
             telegramUserId: 100L,
             telegramUsername: "alice".Some(),
             personalChatId: Option.None<long>());
 
-        Assert.Equal(user.Id, result.Id);
-        Assert.Equal(100L, result.TelegramUserId);
-        Assert.Equal("alice".Some(), result.TelegramUsername);
-        Assert.Equal(Option.None<long>(), result.PersonalChatId);
+        // Assert
+        result.Id.Should().Be(user.Id);
+        result.TelegramUserId.Should().Be(100L);
+        result.TelegramUsername.Should().Be("alice".Some());
+        result.PersonalChatId.Should().Be(Option.None<long>());
     }
 
     [Fact]
     public async Task EnsureUserExists_BeginsAndCommitsTransaction()
     {
+        // Arrange
         var user = User.Create(
             telegramUserId: 100L,
             telegramUsername: Option.None<string>(),
             personalChatId: Option.None<long>());
-        userRepository
+        this.userRepository
             .Upsert(
                 telegramUserId: Arg.Any<long>(),
                 telegramUsername: Arg.Any<Option<string>>(),
@@ -62,20 +67,23 @@ public sealed class UserServiceTests
                 ct: Arg.Any<CancellationToken>())
             .Returns(user);
 
-        await sut.EnsureUserExists(
+        // Act
+        await this.sut.EnsureUserExists(
             telegramUserId: 100L,
             telegramUsername: Option.None<string>(),
             personalChatId: Option.None<long>());
 
-        await unitOfWork.Received(1).Begin(Arg.Any<CancellationToken>());
-        await unitOfWork.Received(1).Commit(Arg.Any<CancellationToken>());
-        await unitOfWork.DidNotReceive().Rollback(Arg.Any<CancellationToken>());
+        // Assert
+        await this.unitOfWork.Received(1).Begin(Arg.Any<CancellationToken>());
+        await this.unitOfWork.Received(1).Commit(Arg.Any<CancellationToken>());
+        await this.unitOfWork.DidNotReceive().Rollback(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task EnsureUserExists_RollsBack_WhenRepositoryThrows()
     {
-        userRepository
+        // Arrange
+        this.userRepository
             .Upsert(
                 telegramUserId: Arg.Any<long>(),
                 telegramUsername: Arg.Any<Option<string>>(),
@@ -83,13 +91,15 @@ public sealed class UserServiceTests
                 ct: Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("db error"));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            sut.EnsureUserExists(
-                telegramUserId: 100L,
-                telegramUsername: Option.None<string>(),
-                personalChatId: Option.None<long>()));
+        // Act
+        var act = () => this.sut.EnsureUserExists(
+            telegramUserId: 100L,
+            telegramUsername: Option.None<string>(),
+            personalChatId: Option.None<long>());
 
-        await unitOfWork.Received(1).Rollback(Arg.Any<CancellationToken>());
-        await unitOfWork.DidNotReceive().Commit(Arg.Any<CancellationToken>());
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        await this.unitOfWork.Received(1).Rollback(Arg.Any<CancellationToken>());
+        await this.unitOfWork.DidNotReceive().Commit(Arg.Any<CancellationToken>());
     }
 }
