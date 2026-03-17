@@ -1,52 +1,65 @@
-namespace MyMoneyTrackingBot.Domain.Tests.ValueObjects;
-
+using FluentAssertions;
 using MyMoneyTrackingBot.Domain.ValueObjects;
+
+namespace MyMoneyTrackingBot.Domain.Tests.ValueObjects;
 
 public class MoneyTests
 {
     [Fact]
     public void SameAmountAndCurrency_AreEqual()
     {
+        // Arrange
         var a = new Money(
             amount: 100m,
             currency: "USD");
         var b = new Money(
             amount: 100m,
             currency: "USD");
-        Assert.Equal(a, b);
+
+        // Assert
+        a.Should().Be(b);
     }
 
     [Fact]
     public void DifferentCurrencies_AreNotEqual()
     {
+        // Arrange
         var a = new Money(
             amount: 100m,
             currency: "USD");
         var b = new Money(
             amount: 100m,
             currency: "EUR");
-        Assert.NotEqual(a, b);
+
+        // Assert
+        a.Should().NotBe(b);
     }
 
     [Fact]
     public void DifferentAmounts_AreNotEqual()
     {
+        // Arrange
         var a = new Money(
             amount: 100m,
             currency: "USD");
         var b = new Money(
             amount: 200m,
             currency: "USD");
-        Assert.NotEqual(a, b);
+
+        // Assert
+        a.Should().NotBe(b);
     }
 
     [Fact]
     public void Currency_IsNormalizedToUppercase()
     {
+        // Act
         var m = new Money(
             amount: 50m,
             currency: "eur");
-        Assert.Equal("EUR", m.Currency);
+
+        // Assert
+        m.Currency.Should().Be("EUR");
     }
 
     [Theory]
@@ -55,9 +68,13 @@ public class MoneyTests
     [InlineData(-100)]
     public void NonPositiveAmount_ThrowsArgumentOutOfRangeException(decimal amount)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new Money(
+        // Act
+        var act = () => new Money(
             amount: amount,
-            currency: "USD"));
+            currency: "USD");
+
+        // Assert
+        act.Should().Throw<ArgumentOutOfRangeException>();
     }
 
     [Theory]
@@ -67,17 +84,27 @@ public class MoneyTests
     [InlineData("USDD")]
     public void InvalidCurrency_ThrowsArgumentException(string currency)
     {
-        Assert.Throws<ArgumentException>(() => new Money(
+        // Act
+        var act = () => new Money(
             amount: 100m,
-            currency: currency));
+            currency: currency);
+
+        // Assert
+        act.Should().Throw<ArgumentException>();
     }
 
     [Fact]
     public void ToString_ReturnsFormattedAmountAndCurrency()
     {
+        // Arrange
         var m = new Money(
             amount: 500m,
             currency: "USD");
-        Assert.Equal("500.00 USD", m.ToString());
+
+        // Act
+        var result = m.ToString();
+
+        // Assert
+        result.Should().Be("500.00 USD");
     }
 }

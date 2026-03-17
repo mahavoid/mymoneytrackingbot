@@ -25,7 +25,7 @@
 - `/export csv` export
 - Budget spending threshold alerts (`PurchaseCreatedEvent` hook)
 - Proactive monthly report notifications via `personal_chat_id`
-- AI-assisted categorization (`OpenAiCategorizationService`)
+- AI-assisted categorization (`OpenAiPurchaseCategorizationService`)
 - Custom budget-specific category overrides
 - Cross-budget multi-currency reporting (exchange rate API)
 - JWT authentication for a future web dashboard
@@ -96,17 +96,22 @@
 
 ### 2.2 Application Layer (`MyMoneyTrackingBot.Application`)
 
-- [ ] Application interfaces: `ICategorizationService`, `IMessageParser`, `IUnitOfWork`
-- [ ] DTOs: `UserDto`, `PurchaseDto`, `BudgetDto`, `SummaryDto`, `ParseResult`
-- [ ] `AddApplication(IServiceCollection)` extension method
-- [ ] Service implementations:
-  - [ ] `UserService.EnsureUserExistsAsync`
-  - [ ] `PurchaseService.RecordPurchaseAsync`
-  - [ ] `PurchaseService.DeletePurchaseByMessageAsync`
-  - [ ] `BudgetService.CreateBudgetAsync`
-  - [ ] `BudgetService.GetBudgetSummaryAsync` _(MVP summary — total spend per category)_
-- [ ] Auto-create personal budget logic inside `PurchaseService.RecordPurchaseAsync` (first purchase path)
-- [ ] Unit tests in `Application.Tests` — mock all interfaces with `NSubstitute` (or `Moq`); test every service method for happy path and error cases
+#### 2.2.1 Service Interfaces and DTOs
+- [x] Application interfaces: `IPurchaseCategorizationService`, `IMessageParser`, `IUnitOfWork`
+- [x] DTOs: `UserDto`, `PurchaseDto`, `BudgetDto`, `SummaryDto`, `ParseResult`
+- [x] `AddApplication(IServiceCollection)` extension method
+
+#### 2.2.2 Service Implementations (In-Memory / Mock)
+- [x] Service implementations:
+  - [x] `UserService.EnsureUserExistsAsync`
+  - [x] `PurchaseService.RecordPurchaseAsync`
+  - [x] `PurchaseService.DeletePurchaseByMessageAsync`
+  - [x] `BudgetService.CreateBudgetAsync`
+  - [x] `BudgetService.GetBudgetSummaryAsync` _(MVP summary — total spend per category)_
+
+#### 2.2.3 Additional Application Logic
+- [x] Auto-create personal budget logic inside `PurchaseService.RecordPurchase` (first purchase path)
+- [x] Unit tests in `Application.Tests` — mock all interfaces with `NSubstitute`; test every service method for happy path and error cases
 
 ### 2.3 API Layer (`MyMoneyTrackingBot.Api`)
 
@@ -245,7 +250,7 @@
 
 ### 5.4 AI-Assisted Categorization (Optional, Feature Flag)
 
-- [ ] `OpenAiCategorizationService` — calls GPT-4o-mini with system prompt listing known category names
+- [ ] `OpenAiPurchaseCategorizationService` — calls GPT-4o-mini with system prompt listing known category names
 - [ ] Register behind `UseAiCategorization` config flag in `AddInfrastructure()`
 - [ ] Unit test comparing accuracy vs keyword-based service on a fixed test corpus
 

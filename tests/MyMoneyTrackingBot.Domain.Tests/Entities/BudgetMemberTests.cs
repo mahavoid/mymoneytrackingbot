@@ -1,3 +1,4 @@
+using FluentAssertions;
 using MyMoneyTrackingBot.Domain.Entities;
 
 namespace MyMoneyTrackingBot.Domain.Tests.Entities;
@@ -10,72 +11,94 @@ public class BudgetMemberTests
     [Fact]
     public void Create_SetsAllProperties()
     {
+        // Act
         var member = BudgetMember.Create(
             budgetId: BudgetId,
             userId: UserId,
             role: BudgetMemberRole.Contributor);
 
-        Assert.Equal(BudgetId, member.BudgetId);
-        Assert.Equal(UserId, member.UserId);
-        Assert.Equal(BudgetMemberRole.Contributor, member.Role);
-        Assert.NotEqual(default, member.JoinedAt);
+        // Assert
+        member.BudgetId.Should().Be(BudgetId);
+        member.UserId.Should().Be(UserId);
+        member.Role.Should().Be(BudgetMemberRole.Contributor);
+        member.JoinedAt.Should().NotBe(default);
     }
 
     [Fact]
     public void Create_WithEmptyBudgetId_ThrowsArgumentException()
     {
-        Assert.Throws<ArgumentException>(() => BudgetMember.Create(
+        // Act
+        var act = () => BudgetMember.Create(
             budgetId: Guid.Empty,
             userId: UserId,
-            role: BudgetMemberRole.Contributor));
+            role: BudgetMemberRole.Contributor);
+
+        // Assert
+        act.Should().Throw<ArgumentException>();
     }
 
     [Fact]
     public void Create_WithEmptyUserId_ThrowsArgumentException()
     {
-        Assert.Throws<ArgumentException>(() => BudgetMember.Create(
+        // Act
+        var act = () => BudgetMember.Create(
             budgetId: BudgetId,
             userId: Guid.Empty,
-            role: BudgetMemberRole.Contributor));
+            role: BudgetMemberRole.Contributor);
+
+        // Assert
+        act.Should().Throw<ArgumentException>();
     }
 
     [Fact]
     public void CreateOwner_SetsOwnerRole()
     {
+        // Act
         var member = BudgetMember.CreateOwner(
             budgetId: BudgetId,
             userId: UserId);
 
-        Assert.Equal(BudgetMemberRole.Owner, member.Role);
-        Assert.Equal(BudgetId, member.BudgetId);
-        Assert.Equal(UserId, member.UserId);
+        // Assert
+        member.Role.Should().Be(BudgetMemberRole.Owner);
+        member.BudgetId.Should().Be(BudgetId);
+        member.UserId.Should().Be(UserId);
     }
 
     [Fact]
     public void CreateContributor_SetsContributorRole()
     {
+        // Act
         var member = BudgetMember.CreateContributor(
             budgetId: BudgetId,
             userId: UserId);
 
-        Assert.Equal(BudgetMemberRole.Contributor, member.Role);
-        Assert.Equal(BudgetId, member.BudgetId);
-        Assert.Equal(UserId, member.UserId);
+        // Assert
+        member.Role.Should().Be(BudgetMemberRole.Contributor);
+        member.BudgetId.Should().Be(BudgetId);
+        member.UserId.Should().Be(UserId);
     }
 
     [Fact]
     public void CreateOwner_WithEmptyBudgetId_ThrowsArgumentException()
     {
-        Assert.Throws<ArgumentException>(() => BudgetMember.CreateOwner(
+        // Act
+        var act = () => BudgetMember.CreateOwner(
             budgetId: Guid.Empty,
-            userId: UserId));
+            userId: UserId);
+
+        // Assert
+        act.Should().Throw<ArgumentException>();
     }
 
     [Fact]
     public void CreateContributor_WithEmptyUserId_ThrowsArgumentException()
     {
-        Assert.Throws<ArgumentException>(() => BudgetMember.CreateContributor(
+        // Act
+        var act = () => BudgetMember.CreateContributor(
             budgetId: BudgetId,
-            userId: Guid.Empty));
+            userId: Guid.Empty);
+
+        // Assert
+        act.Should().Throw<ArgumentException>();
     }
 }

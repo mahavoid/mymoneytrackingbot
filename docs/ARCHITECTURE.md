@@ -62,7 +62,7 @@ Pure C# class library with no external dependencies.
 | Entity | Key Fields |
 |---|---|
 | `User` | `Id` (Guid), `TelegramUserId` (long), `TelegramUsername`, `PersonalChatId` (long?, nullable), `CreatedAt` |
-| `Chat` | `Id` (Guid), `TelegramChatId` (long), `IsGroup` (bool), `Title?` |
+| `Chat` | `Id` (Guid), `TelegramChatId` (long), `IsGroup` (bool), `Title?`, `ActiveBudgetId` (Guid?, nullable → Budget) |
 | `Budget` | `Id` (Guid), `Name`, `OwnerId` (Guid → User), `Currency` (string, e.g. `"USD"`), `CreatedAt` |
 | `BudgetMember` | `BudgetId` (Guid), `UserId` (Guid), `Role` (Owner/Contributor), `JoinedAt` |
 | `Category` | `Id` (Guid), `Name`, `Keywords` (string[]), `IsSystem` (bool) |
@@ -85,11 +85,11 @@ A **Budget** is the central grouping unit. Each purchase belongs to a budget, no
 
 Defined in Domain, implemented in Infrastructure:
 
-- `IUserRepository`
-- `IChatRepository`
-- `IPurchaseRepository`
-- `ICategoryRepository`
-- `IBudgetRepository`
+- `IUserRepository` — `GetByTelegramUserId`, `Upsert`
+- `IChatRepository` — `Upsert`, `GetByTelegramChatId`, `SetActiveBudget(chatId, budgetId)`
+- `IPurchaseRepository` — `Create`, `GetById`, `Delete`
+- `ICategoryRepository` — `GetByBudget`
+- `IBudgetRepository` — `Create`, `AddMember`, `GetById`, `GetActiveBudgetForChat(chatId)`, `GetPersonalBudgetForUser(userId)`
 
 ---
 
@@ -103,15 +103,15 @@ Orchestrates use cases. References Domain only. No MediatR — plain service cla
 |---|---|
 | `UserService` | `EnsureUserExistsAsync(telegramUserId, username, personalChatId?)` → `UserDto` |
 | `PurchaseService` | `RecordPurchaseAsync(...)` → `PurchaseDto`<br>`DeletePurchaseByMessageAsync(telegramChatId, referencedMessageId, requestingUserId)` → `int` (count of deleted purchases) |
-| `BudgetService` | `CreateBudgetAsync(userId, name, currency)` → `BudgetDto`<br>`AddMemberAsync(budgetId, invitedUserId, requestingUserId)` → `bool`<br>`GetBudgetSummaryAsync(budgetId, requestingUserId, dateRange)` → `SummaryDto` |
+| `BudgetService` | `CreateBudgetAsync(userId, name, currency)` → `BudgetDto`<br>`AddMemberAsync(budgetId, invitedUserId, requestingUserId)` → `bool`<br>`GetBudgetSummaryAsync(budgetId, requestingUserId, dateRange)` → `SummaryDto`<br>`SetActiveBudgetForChatAsync(telegramChatId, budgetId, requestingUserId)` |
 
 #### Application Interfaces (Ports)
 
 Defined in Application, implemented in Infrastructure:
 
-- `ICategorizationService` — `Task<Category> CategorizeAsync(string label)`
+- `IPurchaseCategorizationService` — `Task<Category> CategorizePurchaseAsync(string label)`
 - `IMessageParser` — `ParseResult? Parse(string text)` → `(decimal Amount, string Label, string? Comment)?`
-- `IUnitOfWork` — wraps `NpgsqlConnection` and `NpgsqlTransaction` lifetime; used by `PurchaseService.RecordPurchaseAsync` to batch the chat upsert, optional budget auto-creation, and purchase insert into a single transaction
+- `IUnitOfWork` — wraps `NpgsqlConnection` and `NpgsqlTransaction` lifetime; used by all service methods (`UserService`, `PurchaseService`, `BudgetService`) to ensure multi-step writes are atomic; exposes `Begin`, `Commit`, `Rollback`
 
 DTOs and result types belong to the Application layer and are the only objects crossing the Application → API boundary.
 
@@ -147,7 +147,8 @@ chats (
     id               UUID PRIMARY KEY,
     telegram_chat_id BIGINT UNIQUE NOT NULL,
     is_group         BOOLEAN NOT NULL DEFAULT false,
-    title            TEXT
+    title            TEXT,
+    active_budget_id UUID REFERENCES budgets(id)  -- NULL until first purchase; set via SetActiveBudgetAsync
 )
 
 categories (
@@ -183,6 +184,7 @@ purchases (
     category_id         UUID NOT NULL REFERENCES categories(id),
     amount              NUMERIC(18, 2) NOT NULL,
     label               TEXT NOT NULL,
+    comment             TEXT,
     telegram_message_id BIGINT NOT NULL,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 )
@@ -194,6 +196,7 @@ purchases (
 - `purchases(chat_id, telegram_message_id)` — reply-based delete lookup
 - `budget_members(user_id)` — look up all budgets for a user
 - `categories(budget_id, name)` — budget-scoped category lookup (NULL budget_id = system categories)
+- `chats(active_budget_id)` — active budget resolution per chat
 
 ---
 
@@ -212,6 +215,7 @@ purchases (
 | `GET` | `/budgets/{id}/summary` | Get budget summary (with optional date range) |
 | `POST` | `/budgets` | Create a new budget (name + currency required) |
 | `POST` | `/budgets/{id}/members` | Add a contributor to a budget |
+| `PUT` | `/chats/{telegramChatId}/active-budget` | Switch the active budget for a chat |
 
 - Swagger/OpenAPI via Swashbuckle
 - API key or JWT authentication (bot uses a pre-shared API key; future dashboard uses JWT)
@@ -249,8 +253,9 @@ Bot: UpdateHandler.HandleMessageAsync
   │  POST /purchases     { userId, telegramChatId, amount, label, telegramMessageId }
   ▼
 API: PurchasesController → PurchaseService.RecordPurchaseAsync
-  │  ICategorizationService.CategorizeAsync("groceries") → Category: "Food"
-  │  Resolve active budget for user (personal budget, or shared if configured)
+  │  IPurchaseCategorizationService.CategorizePurchaseAsync("groceries") → Category: "Food"
+  │  GetActiveBudgetForChatAsync(chatId) → if None: GetPersonalBudgetForUserAsync(userId)
+  │    → if None: CreatePersonalBudgetAsync + SetActiveBudgetAsync(chatId, budgetId)
   │  INSERT INTO purchases ... (via DapperPurchaseRepository)
   ▼
 PostgreSQL
@@ -313,7 +318,7 @@ GET /budgets/{budgetId}/summary  →  combined SummaryDto in EUR for both contri
 
 ### Phase 2 — AI-assisted (optional, behind a feature flag)
 
-- Swap in `OpenAiCategorizationService` behind the same `ICategorizationService` interface
+- Swap in `OpenAiPurchaseCategorizationService` behind the same `IPurchaseCategorizationService` interface
 - Sends the label to a model (e.g., GPT-4o-mini) with a system prompt listing known categories
 - Controlled by `UseAiCategorization` config flag
 - ✅ Handles typos, multi-language, novel labels
@@ -357,5 +362,5 @@ GET /budgets/{budgetId}/summary  →  combined SummaryDto in EUR for both contri
 3. **Multi-currency support** — Each budget has a single `currency` (ISO 4217, e.g. `"USD"`, `"EUR"`). All purchases in that budget are stored in that currency. Cross-budget reporting in a unified currency would require exchange rate conversion via an external API, which can be added later without schema changes.
 4. **Summary & reporting commands** — `/summary`, `/summary this month`, `/export csv` are natural next features. `BudgetService.GetBudgetSummaryAsync` is the extension point.
 5. **Budget alerts** — `PurchaseCreatedEvent` is a ready hook for future budget-threshold notifications.
-6. **Hierarchical category dictionary** — Categories form a two-level hierarchy: a set of **system categories** (`is_system = true`) acts as the shared base available to every budget (e.g. Food, Transport, Health). Each budget can additionally define its own **custom categories** that extend or override the base set, linked via a `budget_id` foreign key on the `categories` table (NULL for system categories). During categorization, `ICategorizationService` checks budget-specific categories first, then falls back to system categories. This requires a `budget_id UUID REFERENCES budgets(id)` column (nullable) on the `categories` table and a composite index on `(budget_id, name)`.
+6. **Hierarchical category dictionary** — Categories form a two-level hierarchy: a set of **system categories** (`is_system = true`) acts as the shared base available to every budget (e.g. Food, Transport, Health). Each budget can additionally define its own **custom categories** that extend or override the base set, linked via a `budget_id` foreign key on the `categories` table (NULL for system categories). During categorization, `IPurchaseCategorizationService` checks budget-specific categories first, then falls back to system categories. This requires a `budget_id UUID REFERENCES budgets(id)` column (nullable) on the `categories` table and a composite index on `(budget_id, name)`.
 7. **Proactive notifications (e.g. monthly reports)** — Telegram bots can only initiate messages in chats the user has already opened. `personal_chat_id` on the `User` record stores the ID of that private chat and is populated the first time the user messages the bot directly. A future `NotificationService` can query all users with a non-null `personal_chat_id` and send reports or alerts via the Bot's `ITelegramBotClient`. Users who have only ever interacted in group chats will not receive proactive messages until they start a private conversation with the bot.

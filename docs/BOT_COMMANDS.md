@@ -290,6 +290,24 @@ The bot replies with an inline keyboard listing all budgets the user belongs to.
 ✅ Active budget set to "Family" (EUR) for this chat.
 ```
 
+**Failure replies:**
+
+| Situation | Reply |
+|---|---|
+| User is not a member of the selected budget | `⛔ You don't have access to that budget.` |
+| No budgets found for user | `⚠️ You have no budgets yet. Record a purchase first.` |
+| API or server error | `❌ Something went wrong. Please try again later.` |
+
+**Sequence:**
+1. Bot detects `/setbudget`
+2. Calls `GET /budgets` (future endpoint) to list budgets the user belongs to; presents inline keyboard
+3. User taps a budget
+4. Calls `PUT /chats/{telegramChatId}/active-budget` with `{ budgetId, requestingTelegramUserId }`
+5. On `204` → replies with success message
+6. On `403` → replies with permission error
+7. On `404` → replies with not-found error
+8. On other error → replies with generic error
+
 ---
 
 ### `/summary`

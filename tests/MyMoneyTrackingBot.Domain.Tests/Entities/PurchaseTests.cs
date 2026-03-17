@@ -1,3 +1,4 @@
+using FluentAssertions;
 using Optional;
 using MyMoneyTrackingBot.Domain.Entities;
 
@@ -13,6 +14,7 @@ public class PurchaseTests
     [Fact]
     public void Create_SetsAllProperties()
     {
+        // Act
         var purchase = Purchase.Create(
             budgetId: BudgetId,
             userId: UserId,
@@ -23,21 +25,23 @@ public class PurchaseTests
             comment: "weekly shop".Some(),
             telegramMessageId: 42L);
 
-        Assert.NotEqual(Guid.Empty, purchase.Id);
-        Assert.Equal(BudgetId, purchase.BudgetId);
-        Assert.Equal(UserId, purchase.UserId);
-        Assert.Equal(ChatId, purchase.ChatId);
-        Assert.Equal(CategoryId, purchase.CategoryId);
-        Assert.Equal(500m, purchase.Amount);
-        Assert.Equal("groceries", purchase.Label);
-        Assert.Equal("weekly shop".Some(), purchase.Comment);
-        Assert.Equal(42L, purchase.TelegramMessageId);
-        Assert.NotEqual(default, purchase.CreatedAt);
+        // Assert
+        purchase.Id.Should().NotBe(Guid.Empty);
+        purchase.BudgetId.Should().Be(BudgetId);
+        purchase.UserId.Should().Be(UserId);
+        purchase.ChatId.Should().Be(ChatId);
+        purchase.CategoryId.Should().Be(CategoryId);
+        purchase.Amount.Should().Be(500m);
+        purchase.Label.Should().Be("groceries");
+        purchase.Comment.Should().Be("weekly shop".Some());
+        purchase.TelegramMessageId.Should().Be(42L);
+        purchase.CreatedAt.Should().NotBe(default);
     }
 
     [Fact]
     public void Create_WithNoneComment_SetsNoneComment()
     {
+        // Act
         var purchase = Purchase.Create(
             budgetId: BudgetId,
             userId: UserId,
@@ -47,12 +51,15 @@ public class PurchaseTests
             label: "coffee",
             comment: Option.None<string>(),
             telegramMessageId: 1L);
-        Assert.Equal(Option.None<string>(), purchase.Comment);
+
+        // Assert
+        purchase.Comment.Should().Be(Option.None<string>());
     }
 
     [Fact]
     public void Create_WithWhitespaceComment_NormalizesToNone()
     {
+        // Act
         var purchase = Purchase.Create(
             budgetId: BudgetId,
             userId: UserId,
@@ -62,12 +69,15 @@ public class PurchaseTests
             label: "coffee",
             comment: "   ".Some(),
             telegramMessageId: 1L);
-        Assert.Equal(Option.None<string>(), purchase.Comment);
+
+        // Assert
+        purchase.Comment.Should().Be(Option.None<string>());
     }
 
     [Fact]
     public void Create_TrimsLabel()
     {
+        // Act
         var purchase = Purchase.Create(
             budgetId: BudgetId,
             userId: UserId,
@@ -77,12 +87,15 @@ public class PurchaseTests
             label: "  coffee  ",
             comment: Option.None<string>(),
             telegramMessageId: 1L);
-        Assert.Equal("coffee", purchase.Label);
+
+        // Assert
+        purchase.Label.Should().Be("coffee");
     }
 
     [Fact]
     public void Create_TrimsComment()
     {
+        // Act
         var purchase = Purchase.Create(
             budgetId: BudgetId,
             userId: UserId,
@@ -92,7 +105,9 @@ public class PurchaseTests
             label: "coffee",
             comment: "  weekly shop  ".Some(),
             telegramMessageId: 1L);
-        Assert.Equal("weekly shop".Some(), purchase.Comment);
+
+        // Assert
+        purchase.Comment.Should().Be("weekly shop".Some());
     }
 
     [Theory]
@@ -101,16 +116,19 @@ public class PurchaseTests
     [InlineData(-100)]
     public void Create_WithNonPositiveAmount_ThrowsArgumentOutOfRangeException(decimal amount)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Purchase.Create(
-                budgetId: BudgetId,
-                userId: UserId,
-                chatId: ChatId,
-                categoryId: CategoryId,
-                amount: amount,
-                label: "label",
-                comment: Option.None<string>(),
-                telegramMessageId: 1L));
+        // Act
+        var act = () => Purchase.Create(
+            budgetId: BudgetId,
+            userId: UserId,
+            chatId: ChatId,
+            categoryId: CategoryId,
+            amount: amount,
+            label: "label",
+            comment: Option.None<string>(),
+            telegramMessageId: 1L);
+
+        // Assert
+        act.Should().Throw<ArgumentOutOfRangeException>();
     }
 
     [Theory]
@@ -118,76 +136,91 @@ public class PurchaseTests
     [InlineData("  ")]
     public void Create_WithEmptyOrWhitespaceLabel_ThrowsArgumentException(string label)
     {
-        Assert.Throws<ArgumentException>(() =>
-            Purchase.Create(
-                budgetId: BudgetId,
-                userId: UserId,
-                chatId: ChatId,
-                categoryId: CategoryId,
-                amount: 100m,
-                label: label,
-                comment: Option.None<string>(),
-                telegramMessageId: 1L));
+        // Act
+        var act = () => Purchase.Create(
+            budgetId: BudgetId,
+            userId: UserId,
+            chatId: ChatId,
+            categoryId: CategoryId,
+            amount: 100m,
+            label: label,
+            comment: Option.None<string>(),
+            telegramMessageId: 1L);
+
+        // Assert
+        act.Should().Throw<ArgumentException>();
     }
 
     [Fact]
     public void Create_WithEmptyBudgetId_ThrowsArgumentException()
     {
-        Assert.Throws<ArgumentException>(() =>
-            Purchase.Create(
-                budgetId: Guid.Empty,
-                userId: UserId,
-                chatId: ChatId,
-                categoryId: CategoryId,
-                amount: 100m,
-                label: "label",
-                comment: Option.None<string>(),
-                telegramMessageId: 1L));
+        // Act
+        var act = () => Purchase.Create(
+            budgetId: Guid.Empty,
+            userId: UserId,
+            chatId: ChatId,
+            categoryId: CategoryId,
+            amount: 100m,
+            label: "label",
+            comment: Option.None<string>(),
+            telegramMessageId: 1L);
+
+        // Assert
+        act.Should().Throw<ArgumentException>();
     }
 
     [Fact]
     public void Create_WithEmptyUserId_ThrowsArgumentException()
     {
-        Assert.Throws<ArgumentException>(() =>
-            Purchase.Create(
-                budgetId: BudgetId,
-                userId: Guid.Empty,
-                chatId: ChatId,
-                categoryId: CategoryId,
-                amount: 100m,
-                label: "label",
-                comment: Option.None<string>(),
-                telegramMessageId: 1L));
+        // Act
+        var act = () => Purchase.Create(
+            budgetId: BudgetId,
+            userId: Guid.Empty,
+            chatId: ChatId,
+            categoryId: CategoryId,
+            amount: 100m,
+            label: "label",
+            comment: Option.None<string>(),
+            telegramMessageId: 1L);
+
+        // Assert
+        act.Should().Throw<ArgumentException>();
     }
 
     [Fact]
     public void Create_WithEmptyChatId_ThrowsArgumentException()
     {
-        Assert.Throws<ArgumentException>(() =>
-            Purchase.Create(
-                budgetId: BudgetId,
-                userId: UserId,
-                chatId: Guid.Empty,
-                categoryId: CategoryId,
-                amount: 100m,
-                label: "label",
-                comment: Option.None<string>(),
-                telegramMessageId: 1L));
+        // Act
+        var act = () => Purchase.Create(
+            budgetId: BudgetId,
+            userId: UserId,
+            chatId: Guid.Empty,
+            categoryId: CategoryId,
+            amount: 100m,
+            label: "label",
+            comment: Option.None<string>(),
+            telegramMessageId: 1L);
+
+        // Assert
+        act.Should().Throw<ArgumentException>();
     }
 
     [Fact]
     public void Create_WithEmptyCategoryId_ThrowsArgumentException()
     {
-        Assert.Throws<ArgumentException>(() =>
-            Purchase.Create(
-                budgetId: BudgetId,
-                userId: UserId,
-                chatId: ChatId,
-                categoryId: Guid.Empty,
-                amount: 100m,
-                label: "label",
-                comment: Option.None<string>(),
-                telegramMessageId: 1L));
+        // Act
+        var act = () => Purchase.Create(
+            budgetId: BudgetId,
+            userId: UserId,
+            chatId: ChatId,
+            categoryId: Guid.Empty,
+            amount: 100m,
+            label: "label",
+            comment: Option.None<string>(),
+            telegramMessageId: 1L);
+
+        // Assert
+        act.Should().Throw<ArgumentException>();
     }
 
     [Theory]
@@ -195,15 +228,18 @@ public class PurchaseTests
     [InlineData(-1)]
     public void Create_WithNonPositiveTelegramMessageId_ThrowsArgumentOutOfRangeException(long messageId)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Purchase.Create(
-                budgetId: BudgetId,
-                userId: UserId,
-                chatId: ChatId,
-                categoryId: CategoryId,
-                amount: 100m,
-                label: "label",
-                comment: Option.None<string>(),
-                telegramMessageId: messageId));
+        // Act
+        var act = () => Purchase.Create(
+            budgetId: BudgetId,
+            userId: UserId,
+            chatId: ChatId,
+            categoryId: CategoryId,
+            amount: 100m,
+            label: "label",
+            comment: Option.None<string>(),
+            telegramMessageId: messageId);
+
+        // Assert
+        act.Should().Throw<ArgumentOutOfRangeException>();
     }
 }
