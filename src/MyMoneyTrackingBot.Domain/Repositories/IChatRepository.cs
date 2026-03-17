@@ -10,4 +10,11 @@ public interface IChatRepository
         bool isGroup,
         Option<string> title,
         CancellationToken ct = default);
+    Task<Option<Chat>> GetByTelegramChatIdAsync(
+        long telegramChatId,
+        CancellationToken ct = default);
+    Task SetActiveBudgetAsync(
+        Guid chatId,
+        Guid budgetId,
+        CancellationToken ct = default);
 }

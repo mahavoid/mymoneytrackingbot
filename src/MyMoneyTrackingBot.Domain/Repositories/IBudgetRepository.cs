@@ -8,7 +8,10 @@ public interface IBudgetRepository
     Task<Option<Budget>> GetByIdAsync(
         Guid id,
         CancellationToken ct = default);
-    Task<Option<Budget>> GetActiveBudgetForUserAsync(
+    Task<Option<Budget>> GetActiveBudgetForChatAsync(
+        Guid chatId,
+        CancellationToken ct = default);
+    Task<Option<Budget>> GetPersonalBudgetForUserAsync(
         Guid userId,
         CancellationToken ct = default);
     Task<Budget> CreateAsync(

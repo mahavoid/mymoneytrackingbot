@@ -32,12 +32,14 @@ users ────────────────────────�
   │  1:N (owner)                                     │ N:M (via budget_members)
   ▼                                                  ▼
 budgets ◄────────────── budget_members ─────────► users
+  ▲ │
+  │ │ 1:N
+  │ ▼
+  │ purchases ──► users    (who recorded it)
+  │           ──► chats    (where it was recorded)
+  │           ──► categories (what it was classified as)
   │
-  │ 1:N
-  ▼
-purchases ──► users    (who recorded it)
-          ──► chats    (where it was recorded)
-          ──► categories (what it was classified as)
+  └──────────────── chats (active_budget_id, nullable FK)
 
 categories
   ├── system categories  (budget_id IS NULL, is_system = true)
@@ -85,7 +87,8 @@ CREATE TABLE chats (
     id               UUID        PRIMARY KEY     DEFAULT gen_random_uuid(),
     telegram_chat_id BIGINT      UNIQUE NOT NULL,
     is_group         BOOLEAN     NOT NULL        DEFAULT false,
-    title            TEXT
+    title            TEXT,
+    active_budget_id UUID                        REFERENCES budgets(id)
 );
 ```
 
@@ -95,10 +98,12 @@ CREATE TABLE chats (
 | `telegram_chat_id` | `BIGINT` | No | Telegram's chat ID. Negative for groups/supergroups; positive for private chats. |
 | `is_group` | `BOOLEAN` | No | `true` for group and supergroup chats, `false` for private |
 | `title` | `TEXT` | Yes | Group/channel title; `NULL` for private chats |
+| `active_budget_id` | `UUID` | Yes | FK → `budgets.id`. The budget currently active for this chat. `NULL` until the first purchase is recorded, at which point a personal budget is auto-created (or reused) and linked here. Can be changed via the `/setbudget` command. |
 
 **Notes:**
 - A chat row is upserted the first time any message arrives from that chat.
 - `telegram_chat_id` is the lookup key when resolving a `MessageReference` during reply-based delete.
+- `active_budget_id` determines which budget purchases in this chat are charged to. The first purchase in a chat triggers auto-creation of the user's personal budget (if none exists) and sets `active_budget_id` to that budget. A user's personal budget is reused across all chats — it is created once and linked to each new chat on demand.
 
 ---
 
@@ -253,6 +258,10 @@ CREATE INDEX ix_budget_members_user_id
 -- Budget-scoped category lookup (NULL budget_id covers system categories)
 CREATE INDEX ix_categories_budget_id_name
     ON categories (budget_id, name);
+
+-- Active budget resolution per chat
+CREATE INDEX ix_chats_active_budget_id
+    ON chats (active_budget_id);
 ```
 
 | Index | Table | Columns | Purpose |
@@ -260,8 +269,9 @@ CREATE INDEX ix_categories_budget_id_name
 | `ix_purchases_budget_id_created_at` | `purchases` | `(budget_id, created_at DESC)` | `GET /budgets/{id}/summary` — fetch all purchases for a budget, newest first |
 | `ix_purchases_user_id_created_at` | `purchases` | `(user_id, created_at DESC)` | Per-user history queries and future `/summary` per user |
 | `ix_purchases_chat_id_telegram_message_id` | `purchases` | `(chat_id, telegram_message_id)` | `DELETE /purchases/by-message` — look up all purchases from a Telegram reply |
-| `ix_budget_members_user_id` | `budget_members` | `(user_id)` | Look up all budgets a given user belongs to (active budget resolution) |
+| `ix_budget_members_user_id` | `budget_members` | `(user_id)` | Look up all budgets a given user belongs to |
 | `ix_categories_budget_id_name` | `categories` | `(budget_id, name)` | Budget-scoped category lookup; `NULL` budget_id rows serve as the system fallback |
+| `ix_chats_active_budget_id` | `chats` | `(active_budget_id)` | Resolve active budget for a chat during purchase recording |
 
 ---
 
@@ -272,6 +282,7 @@ CREATE INDEX ix_categories_budget_id_name
 | `users` | `users_telegram_user_id_key` | UNIQUE | `telegram_user_id` |
 | `users` | `users_personal_chat_id_key` | UNIQUE | `personal_chat_id` |
 | `chats` | `chats_telegram_chat_id_key` | UNIQUE | `telegram_chat_id` |
+| `chats` | `chats_active_budget_id_fkey` | FK | `active_budget_id → budgets(id)` (nullable) |
 | `budgets` | `budgets_owner_id_fkey` | FK | `owner_id → users(id)` |
 | `budget_members` | `budget_members_pkey` | PK | `(budget_id, user_id)` |
 | `budget_members` | `budget_members_budget_id_fkey` | FK | `budget_id → budgets(id)` |
@@ -305,7 +316,7 @@ Applied by migration `003_seed_system_categories.sql`. All seeded rows have `bud
 | File | Description |
 |---|---|
 | `001_initial_schema.sql` | Creates all six tables with columns, types, and constraints |
-| `002_indexes.sql` | Creates all five indexes listed above |
+| `002_indexes.sql` | Creates all six indexes listed above |
 | `003_seed_system_categories.sql` | Inserts the six system categories with their keyword arrays |
 
 Scripts are embedded as assembly resources in `MyMoneyTrackingBot.Infrastructure` and applied at application startup by `DatabaseMigrator` using **DbUp**. DbUp tracks applied scripts in a `schemaversions` table and never re-applies a script.
@@ -320,4 +331,5 @@ Scripts are embedded as assembly resources in `MyMoneyTrackingBot.Infrastructure
 - **`NUMERIC(18, 2)` for amounts.** Avoids floating-point rounding errors. Two decimal places cover all standard fiat currencies.
 - **Currency on budget, not purchase.** A purchase inherits its currency from its owning budget. This enforces that all purchases in a budget share the same currency without redundant storage.
 - **JSONB for category keywords.** Allows flexible keyword list storage without a separate junction table. The `@>` operator enables efficient containment queries for keyword matching.
+- **Chat → Budget link via `active_budget_id`.** Each chat tracks which budget purchases are charged to. On the first purchase in a chat, `PurchaseService` calls `GetPersonalBudgetForUserAsync` to reuse an existing personal budget (or creates one via `CreatePersonalBudgetAsync`), then persists the link via `SetActiveBudgetAsync`. This means a user has exactly one personal budget across all their chats; the link is per-chat so group chats can have a different shared budget set independently by any member. The `/setbudget` command can reassign `active_budget_id` at any time.
 - **Soft-delete not used.** Purchases are hard-deleted. If an audit log is needed in the future, `PurchaseDeletedEvent` provides the hook to write to a separate audit table before deletion.
