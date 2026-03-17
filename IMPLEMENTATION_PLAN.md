@@ -102,16 +102,16 @@
 - [x] `AddApplication(IServiceCollection)` extension method
 
 #### 2.2.2 Service Implementations (In-Memory / Mock)
-- [ ] Service implementations:
-  - [ ] `UserService.EnsureUserExistsAsync`
-  - [ ] `PurchaseService.RecordPurchaseAsync`
-  - [ ] `PurchaseService.DeletePurchaseByMessageAsync`
-  - [ ] `BudgetService.CreateBudgetAsync`
-  - [ ] `BudgetService.GetBudgetSummaryAsync` _(MVP summary — total spend per category)_
+- [x] Service implementations:
+  - [x] `UserService.EnsureUserExistsAsync`
+  - [x] `PurchaseService.RecordPurchaseAsync`
+  - [x] `PurchaseService.DeletePurchaseByMessageAsync`
+  - [x] `BudgetService.CreateBudgetAsync`
+  - [x] `BudgetService.GetBudgetSummaryAsync` _(MVP summary — total spend per category)_
 
 #### 2.2.3 Additional Application Logic
-- [ ] Auto-create personal budget logic inside `PurchaseService.RecordPurchaseAsync` (first purchase path)
-- [ ] Unit tests in `Application.Tests` — mock all interfaces with `NSubstitute` (or `Moq`); test every service method for happy path and error cases
+- [x] Auto-create personal budget logic inside `PurchaseService.RecordPurchase` (first purchase path)
+- [x] Unit tests in `Application.Tests` — mock all interfaces with `NSubstitute`; test every service method for happy path and error cases
 
 ### 2.3 API Layer (`MyMoneyTrackingBot.Api`)
 
