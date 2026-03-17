@@ -110,7 +110,6 @@ Orchestrates use cases. References Domain only. No MediatR — plain service cla
 Defined in Application, implemented in Infrastructure:
 
 - `IPurchaseCategorizationService` — `Task<Category> CategorizePurchaseAsync(string label)`
-- `IMessageParser` — `ParseResult? Parse(string text)` → `(decimal Amount, string Label, string? Comment)?`
 - `IUnitOfWork` — wraps `NpgsqlConnection` and `NpgsqlTransaction` lifetime; used by all service methods (`UserService`, `PurchaseService`, `BudgetService`) to ensure multi-step writes are atomic; exposes `Begin`, `Commit`, `Rollback`
 
 DTOs and result types belong to the Application layer and are the only objects crossing the Application → API boundary.
@@ -234,8 +233,6 @@ purchases (
   - `/delete` reply → extract `reply_to_message.message_id` → `DELETE /purchases/by-message`
   - Every update from a **private chat** includes the chat ID in `POST /users/ensure` so `personal_chat_id` is captured and kept up to date
 - Sends confirmation or error replies back via `ITelegramBotClient`
-
-> **Note:** The `IMessageParser` / `RegexMessageParser` can optionally be duplicated as a tiny local helper in the Bot project (no domain logic, just parsing `"500 groceries"` into amount + label) to avoid making a round-trip to the API just to parse text.
 
 ---
 
