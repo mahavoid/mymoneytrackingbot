@@ -1,0 +1,50 @@
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mymoneytracking
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: src/MyMoneyTrackingBot.Api/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "5050:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      Api__ApiKey: "${API_KEY:-local-dev-api-key}"
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mymoneytracking;Username=postgres;Password=postgres"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  bot:
+    build:
+      context: .
+      dockerfile: src/MyMoneyTrackingBot.Bot/Dockerfile
+    restart: unless-stopped
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      Bot__Token: "${BOT_TOKEN}"
+      ApiClient__BaseUrl: "http://api:8080/"
+      ApiClient__ApiKey: "${API_KEY:-local-dev-api-key}"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:

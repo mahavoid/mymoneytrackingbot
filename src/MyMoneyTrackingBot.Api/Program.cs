@@ -4,6 +4,7 @@ using MyMoneyTrackingBot.Api.Authentication;
 using MyMoneyTrackingBot.Api.Endpoints;
 using MyMoneyTrackingBot.Api.Exceptions;
 using MyMoneyTrackingBot.Application;
+using MyMoneyTrackingBot.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,7 +13,8 @@ builder.Host.UseSerilog((ctx, lc) => lc
     .Enrich.FromLogContext());
 
 builder.Services.AddApplication();
-// TODO Phase 4: builder.Services.AddInfrastructure(builder.Configuration);
+
+builder.Services.AddStubInfrastructure();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();

@@ -97,7 +97,7 @@
 ### 2.2 Application Layer (`MyMoneyTrackingBot.Application`)
 
 #### 2.2.1 Service Interfaces and DTOs
-- [x] Application interfaces: `IPurchaseCategorizationService`, `IMessageParser`, `IUnitOfWork`
+- [x] Application interfaces: `IPurchaseCategorizationService`, `IUnitOfWork`
 - [x] DTOs: `UserDto`, `PurchaseDto`, `BudgetDto`, `SummaryDto`, `ParseResult`
 - [x] `AddApplication(IServiceCollection)` extension method
 
@@ -123,15 +123,15 @@
 
 ### 2.4 Bot Layer (`MyMoneyTrackingBot.Bot`)
 
-- [ ] `IApiClient` interface — mirrors all seven API operations as `Task<T>` methods
-- [ ] `UpdateHandler` — routes incoming Telegram updates:
+- [x] `IApiClient` interface — mirrors all seven API operations as `Task<T>` methods
+- [x] `UpdateHandler` — routes incoming Telegram updates:
   - `/start` → greeting message
   - Plain text message → local regex parse → `POST /purchases` → reply with confirmation
   - `/delete` reply → `DELETE /purchases/by-message` → reply with confirmation
   - Every private-chat update → include `personalChatId` in `POST /users/ensure`
-- [ ] Lightweight local `RegexMessageParser` (duplicated from Infrastructure per the architecture note) — parses `"500 groceries"` into `(Amount, Label)`
-- [ ] `Program.cs` — configure `Telegram.Bot`, typed `HttpClient` for `IApiClient`, Serilog, `BotOptions` / `ApiOptions`
-- [ ] Unit tests in `Bot.Tests` — mock `IApiClient` and `ITelegramBotClient`; test `UpdateHandler` routing and reply logic for each update type
+- [x] Lightweight local `RegexMessageParser` — parses `"500 groceries"` into `(Amount, Label)`
+- [x] `Program.cs` — configure `Telegram.Bot`, typed `HttpClient` for `IApiClient`, Serilog, `BotOptions` / `ApiOptions`
+- [x] Unit tests in `Bot.Tests` — mock `IApiClient` and `ITelegramBotClient`; test `UpdateHandler` routing and reply logic for each update type
 
 ### 2.5 CI/CD Pipeline
 
