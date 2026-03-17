@@ -115,11 +115,11 @@
 
 ### 2.3 API Layer (`MyMoneyTrackingBot.Api`)
 
-- [ ] `Program.cs` — register Application and Infrastructure service collections, configure Serilog, Swagger, problem-details middleware, API key authentication middleware
-- [ ] Controllers / minimal-API endpoints for all seven MVP routes
-- [ ] Request / response model validation (data annotations or `FluentValidation`)
-- [ ] Global exception handler → Problem Details (RFC 7807) responses
-- [ ] Swagger UI reachable at `/swagger` in Development environment
+- [x] `Program.cs` — register Application and Infrastructure service collections, configure Serilog, Swagger, problem-details middleware, API key authentication middleware
+- [x] Minimal-API endpoints for all seven MVP routes
+- [x] Request / response model validation (using `FluentValidation`)
+- [x] Global exception handler → Problem Details (RFC 7807) responses
+- [x] Swagger UI reachable at `/swagger` in Development environment
 
 ### 2.4 Bot Layer (`MyMoneyTrackingBot.Bot`)
 
