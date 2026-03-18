@@ -3,10 +3,23 @@ set -euo pipefail
 
 read -rsp "Bot token: " BOT_TOKEN
 echo
+BOT_TOKEN="$(printf '%s' "$BOT_TOKEN" | tr -d '\r\n')"
+if [[ -z "$BOT_TOKEN" ]]; then
+  echo "Error: Bot token cannot be empty." >&2
+  exit 1
+fi
+if ! [[ "$BOT_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]{35,}$ ]]; then
+  echo "Error: Bot token format is invalid. Expected: <digits>:<35+ alphanumeric chars>, e.g. 123456789:AABBccDDeeFFggHHiiJJkkLLmmNNooP" >&2
+  exit 1
+fi
 
 read -rsp "API key [my-secret]: " API_KEY
 echo
 API_KEY="${API_KEY:-my-secret}"
 
-BOT_TOKEN="$BOT_TOKEN" API_KEY="$API_KEY" \
+read -rsp "Postgres password [dev_password]: " POSTGRES_PASSWORD
+echo
+POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-dev_password}"
+
+BOT_TOKEN="$BOT_TOKEN" API_KEY="$API_KEY" POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
   docker compose -f "$(dirname "$0")/../docker-compose.local-test.yml" up --build

@@ -13,7 +13,7 @@ All configuration follows the standard **ASP.NET Core configuration model**: val
    - [Serilog (Bot)](#serilog-bot)
 3. [API Service (`MyMoneyTrackingBot.Api`)](#api-service-mymoneytrackingbotapi)
    - [DatabaseOptions](#databaseoptions)
-   - [AuthOptions](#authoptions)
+   - [ApiOptions](#apioptions)
    - [CategorizationOptions](#categorizationoptions)
    - [Serilog (API)](#serilog-api)
 4. [Full `appsettings.json` Templates](#full-appssettingsjson-templates)
@@ -69,7 +69,7 @@ Bound to the `"ApiClient"` section. Configures the typed `HttpClient` used by `H
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `ApiClient:BaseUrl` | `string` | **Yes** | — | Base URL of the API service, including trailing slash (e.g. `http://api:5000/` in Docker, `http://localhost:5000/` locally). |
-| `ApiClient:ApiKey` | `string` | **Yes** | — | Pre-shared API key sent in the `X-Api-Key` header on every request. Must match `Auth:ApiKey` on the API side. **Secret — never commit.** |
+| `ApiClient:ApiKey` | `string` | **Yes** | — | Pre-shared API key sent in the `X-Api-Key` header on every request. Must match `Api:ApiKey` on the API side. **Secret — never commit.** |
 | `ApiClient:TimeoutSeconds` | `int` | No | `30` | HTTP request timeout in seconds. |
 | `ApiClient:RetryCount` | `int` | No | `3` | Number of retry attempts on transient failures (implemented via `Microsoft.Extensions.Http.Resilience` / Polly). |
 | `ApiClient:RetryBaseDelaySeconds` | `double` | No | `1.0` | Base delay for exponential back-off between retries, in seconds. |
@@ -116,18 +116,18 @@ Database__MigrateOnStartup=true
 
 ---
 
-### AuthOptions
+### ApiOptions
 
-Bound to the `"Auth"` section. Controls API authentication.
+Bound to the `"Api"` section. Controls API authentication.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `Auth:ApiKey` | `string` | **Yes** | — | Pre-shared API key the bot must send in the `X-Api-Key` header. Must match `ApiClient:ApiKey` on the bot side. **Secret — never commit.** |
-| `Auth:EnableSwaggerAuth` | `bool` | No | `true` | When `true`, the Swagger UI shows the API key input field. Set to `false` in production to disable Swagger entirely. |
+| `Api:ApiKey` | `string` | **Yes** | — | Pre-shared API key the bot must send in the `X-Api-Key` header. Must match `ApiClient:ApiKey` on the bot side. **Secret — never commit.** |
+| `Api:EnableSwaggerAuth` | `bool` | No | `true` | When `true`, the Swagger UI shows the API key input field. Set to `false` in production to disable Swagger entirely. |
 
 **Environment variable examples:**
 ```
-Auth__ApiKey=super-secret-api-key
+Api__ApiKey=super-secret-api-key
 ```
 
 ---
@@ -227,7 +227,7 @@ These files are safe to commit. All secret fields show `""` as a placeholder —
   "Database": {
     "MigrateOnStartup": true
   },
-  "Auth": {
+  "Api": {
     "ApiKey": "",
     "EnableSwaggerAuth": true
   },
@@ -260,7 +260,7 @@ These files are safe to commit. All secret fields show `""` as a placeholder —
   "ConnectionStrings": {
     "Postgres": "Host=localhost;Port=5432;Database=mymoneytrackingbot;Username=app;Password=dev_password"
   },
-  "Auth": {
+  "Api": {
     "EnableSwaggerAuth": true
   },
   "Serilog": {
@@ -275,7 +275,7 @@ These files are safe to commit. All secret fields show `""` as a placeholder —
 
 ```json
 {
-  "Auth": {
+  "Api": {
     "EnableSwaggerAuth": false
   },
   "Database": {
@@ -305,7 +305,7 @@ Complete list of all environment variables that must be set for a production dep
 | `Bot__WebhookUrl` | No | `https://mybot.example.com/telegram/webhook` | Webhook URL (only when `UseWebhook=true`) |
 | `Bot__WebhookSecretToken` | **Yes** | `random-string` | Webhook verification token (only when `UseWebhook=true`) |
 | `ApiClient__BaseUrl` | No | `http://api:5000/` | Backend API base URL (Docker service name) |
-| `ApiClient__ApiKey` | **Yes** | `super-secret-api-key` | Pre-shared key matching `Auth__ApiKey` on the API |
+| `ApiClient__ApiKey` | **Yes** | `super-secret-api-key` | Pre-shared key matching `Api__ApiKey` on the API |
 | `ApiClient__TimeoutSeconds` | No | `30` | HTTP timeout in seconds |
 | `ApiClient__RetryCount` | No | `3` | Retry attempts on transient failures |
 
@@ -316,7 +316,7 @@ Complete list of all environment variables that must be set for a production dep
 | `ASPNETCORE_ENVIRONMENT` | No | `Production` | ASP.NET Core environment name |
 | `ASPNETCORE_URLS` | No | `http://+:5000` | URLs the API listens on inside the container |
 | `ConnectionStrings__Postgres` | **Yes** | `Host=postgres;Port=5432;Database=mymoneytrackingbot;Username=app;Password=secret` | PostgreSQL connection string |
-| `Auth__ApiKey` | **Yes** | `super-secret-api-key` | Pre-shared key the bot must send in `X-Api-Key`; must match `ApiClient__ApiKey` on the bot |
+| `Api__ApiKey` | **Yes** | `super-secret-api-key` | Pre-shared key the bot must send in `X-Api-Key`; must match `ApiClient__ApiKey` on the bot |
 | `Database__MigrateOnStartup` | No | `true` | Apply DbUp migrations at startup |
 | `Categorization__UseAiCategorization` | No | `false` | `false` = keyword-based; `true` = OpenAI (Phase 5) |
 | `Categorization__OpenAiApiKey` | **Yes** | `sk-...` | OpenAI API key (only when `UseAiCategorization=true`) |
@@ -359,7 +359,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:5000
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=mymoneytrackingbot;Username=app;Password=${POSTGRES_PASSWORD}
-      Auth__ApiKey: ${API_KEY}
+      Api__ApiKey: ${API_KEY}
       Database__MigrateOnStartup: "true"
     depends_on:
       postgres:
@@ -373,7 +373,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       Bot__Token: ${BOT_TOKEN}
       Bot__UseWebhook: "false"
-      ApiClient__BaseUrl: http://api:5000/
+      ApiClient__BaseUrl: http://api:8080/
       ApiClient__ApiKey: ${API_KEY}
     depends_on:
       api:
@@ -400,7 +400,7 @@ User secrets are stored outside the project directory on the local machine and a
 # API project — set secrets
 cd src/MyMoneyTrackingBot.Api
 dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=mymoneytrackingbot;Username=app;Password=dev_password"
-dotnet user-secrets set "Auth:ApiKey" "local-dev-api-key"
+dotnet user-secrets set "Api:ApiKey" "local-dev-api-key"
 
 # Bot project — set secrets
 cd src/MyMoneyTrackingBot.Bot
@@ -425,6 +425,6 @@ dotnet user-secrets remove "Bot:Token"
 | Key | Rotation procedure |
 |---|---|
 | `Bot:Token` | Revoke in BotFather (`/revoke`), generate a new token, update `Bot__Token` on all deployments and in `dotnet user-secrets` locally. |
-| `Auth:ApiKey` / `ApiClient:ApiKey` | Generate a new random string (e.g. `openssl rand -hex 32`), update `Auth__ApiKey` on the API and `ApiClient__ApiKey` on the bot **simultaneously** (brief downtime or rolling restart required). |
+| `Api:ApiKey` / `ApiClient:ApiKey` | Generate a new random string (e.g. `openssl rand -hex 32`), update `Api__ApiKey` on the API and `ApiClient__ApiKey` on the bot **simultaneously** (brief downtime or rolling restart required). |
 | `ConnectionStrings:Postgres` (password) | Rotate the PostgreSQL user password, update `POSTGRES_PASSWORD` and `ConnectionStrings__Postgres` on the API, restart the API container. |
 | `Categorization:OpenAiApiKey` | Revoke in the OpenAI dashboard, generate a new key, update `Categorization__OpenAiApiKey` on the API. |

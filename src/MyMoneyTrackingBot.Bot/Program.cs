@@ -20,7 +20,22 @@ builder.Services.Configure<ApiClientOptions>(builder.Configuration.GetSection("A
 builder.Services.AddSingleton<ITelegramBotClient>(sp =>
 {
     var options = sp.GetRequiredService<IOptions<BotOptions>>().Value;
-    return new TelegramBotClient(options.Token);
+    var token = options.Token.Trim();
+    if (string.IsNullOrWhiteSpace(token))
+        throw new InvalidOperationException(
+            "Telegram bot token is not configured. Set Bot__Token environment variable.");
+    try
+    {
+        return new TelegramBotClient(token);
+    }
+    catch (ArgumentException ex)
+    {
+        throw new InvalidOperationException(
+            $"Telegram bot token is invalid: '{token}'. " +
+            "Expected format: <digits>:<35+ alphanumeric chars> (e.g. 123456789:AABBccDDeeFFggHHiiJJkkLLmmNNooP). " +
+            $"Original error: {ex.Message}",
+            innerException: ex);
+    }
 });
 
 builder.Services.AddHttpClient<IApiClient, HttpApiClient>((sp, client) =>

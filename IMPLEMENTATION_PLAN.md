@@ -151,11 +151,11 @@
 
 ### 3.1 Database Migrations (`MyMoneyTrackingBot.Infrastructure/Migrations/`)
 
-- [ ] Migration `001_initial_schema.sql` — create all six tables (`users`, `chats`, `categories`, `budgets`, `budget_members`, `purchases`) with all constraints
-- [ ] Migration `002_indexes.sql` — create all six indexes from the schema
-- [ ] Migration `003_seed_system_categories.sql` — seed system categories (Food, Transport, Health, Entertainment, Utilities, Other) with their keyword arrays
-- [ ] `DatabaseMigrator` class — applies migrations at startup using **DbUp**
-- [ ] `AddInfrastructure(IServiceCollection, IConfiguration)` extension method — registers all repositories, services, and `DatabaseMigrator`
+- [x] Migration `001_initial_schema.sql` — create all six tables (`users`, `chats`, `categories`, `budgets`, `budget_members`, `purchases`) with all constraints
+- [x] Migration `002_indexes.sql` — create all six indexes from the schema
+- [x] Migration `003_seed_system_categories.sql` — seed system categories (Food, Transport, Health, Entertainment, Utilities, Other) with their keyword arrays
+- [x] `DatabaseMigrator` class — applies migrations at startup using **DbUp**
+- [x] `AddInfrastructure(IServiceCollection, IConfiguration)` extension method — registers all repositories, services, and `DatabaseMigrator`
 
 ### 3.2 Dapper Repositories
 

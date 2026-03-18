@@ -5,6 +5,7 @@ using MyMoneyTrackingBot.Api.Endpoints;
 using MyMoneyTrackingBot.Api.Exceptions;
 using MyMoneyTrackingBot.Application;
 using MyMoneyTrackingBot.Infrastructure;
+using MyMoneyTrackingBot.Infrastructure.Migrations;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,7 +15,7 @@ builder.Host.UseSerilog((ctx, lc) => lc
 
 builder.Services.AddApplication();
 
-builder.Services.AddStubInfrastructure();
+builder.Services.AddInfrastructure(configuration: builder.Configuration);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -32,6 +33,13 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+
+var migrateOnStartup = builder.Configuration.GetValue<bool?>(key: "Database:MigrateOnStartup") ?? true;
+using (var scope = app.Services.CreateScope())
+{
+    var databaseMigrator = scope.ServiceProvider.GetRequiredService<DatabaseMigrator>();
+    await databaseMigrator.EnsureUpToDate(applyPendingMigrations: migrateOnStartup);
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
