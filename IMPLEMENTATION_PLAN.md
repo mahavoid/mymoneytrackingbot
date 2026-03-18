@@ -135,11 +135,11 @@
 
 ### 2.5 CI/CD Pipeline
 
-- [ ] GitHub Actions workflow (`.github/workflows/ci.yml`):
+- [x] GitHub Actions workflow (`.github/workflows/ci.yml`):
   - Trigger: push and pull-request on `main`
   - Steps: `dotnet restore` → `dotnet build --no-restore` → `dotnet test --no-build`
   - Upload test results as artifact
-- [ ] GitHub Actions workflow (`.github/workflows/release.yml`):
+- [x] GitHub Actions workflow (`.github/workflows/release.yml`):
   - Trigger: tag push (`v*`)
   - Build and push Docker images for `api` and `bot` to GitHub Container Registry (GHCR)
 

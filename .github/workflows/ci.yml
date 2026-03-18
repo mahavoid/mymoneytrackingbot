@@ -32,9 +32,18 @@ jobs:
           --no-build
           --configuration Release
           --collect:"XPlat Code Coverage"
+          --logger trx
           --results-directory ./coverage
           --
           DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: coverage/**/*.trx
+          retention-days: 30
 
       - name: Generate coverage report
         uses: danielpalme/ReportGenerator-GitHub-Action@5
