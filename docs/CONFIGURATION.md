@@ -92,7 +92,12 @@ Bound to the `"Serilog"` section. Configured using `Serilog.Extensions.Hosting`.
 | `Serilog:MinimumLevel:Default` | `string` | No | `"Information"` | Minimum log level. Values: `Verbose`, `Debug`, `Information`, `Warning`, `Error`, `Fatal`. |
 | `Serilog:MinimumLevel:Override:Microsoft` | `string` | No | `"Warning"` | Overrides log level for the `Microsoft.*` namespace. |
 | `Serilog:MinimumLevel:Override:System` | `string` | No | `"Warning"` | Overrides log level for the `System.*` namespace. |
-| `Serilog:WriteTo` | `array` | No | Console sink | List of Serilog sinks. Console sink is always active. A `File` sink path can be added here. |
+| `Serilog:WriteTo` | `array` | No | Console + File sinks | List of Serilog sinks. Console and rolling File sinks are active by default. |
+| `Serilog:WriteTo[File]:path` | `string` | No | `"logs/bot-.log"` | Rolling file path. Date is inserted before `.log` (e.g. `bot-20260319.log`). |
+| `Serilog:WriteTo[File]:rollingInterval` | `string` | No | `"Day"` | Roll frequency: `Minute`, `Hour`, `Day`, `Month`, `Year`, `Infinite`. |
+| `Serilog:WriteTo[File]:retainedFileCountLimit` | `int` | No | `30` | Number of log files to keep; older files are deleted automatically. |
+| `Serilog:WriteTo[File]:fileSizeLimitBytes` | `long` | No | `104857600` (100 MB) | Maximum size per file before rolling to a new segment. |
+| `Serilog:WriteTo[File]:rollOnFileSizeLimit` | `bool` | No | `true` | Create a new segment when the size limit is reached. |
 | `Serilog:Enrich` | `array` | No | `["FromLogContext"]` | Enrichers. `FromLogContext` is required for `TelegramUserId` / `ChatId` enrichment to work. |
 
 ---
@@ -158,7 +163,12 @@ Same structure as the Bot's Serilog section. The API additionally enriches logs 
 |---|---|---|---|---|
 | `Serilog:MinimumLevel:Default` | `string` | No | `"Information"` | Minimum log level. |
 | `Serilog:MinimumLevel:Override:Microsoft.AspNetCore` | `string` | No | `"Warning"` | Suppresses noisy ASP.NET Core request pipeline logs. |
-| `Serilog:WriteTo` | `array` | No | Console sink | List of Serilog sinks. |
+| `Serilog:WriteTo` | `array` | No | Console + File sinks | List of Serilog sinks. Console (JSON formatted) and rolling File sinks are active by default. |
+| `Serilog:WriteTo[File]:path` | `string` | No | `"logs/api-.log"` | Rolling file path. Date is inserted before `.log` (e.g. `api-20260319.log`). |
+| `Serilog:WriteTo[File]:rollingInterval` | `string` | No | `"Day"` | Roll frequency: `Minute`, `Hour`, `Day`, `Month`, `Year`, `Infinite`. |
+| `Serilog:WriteTo[File]:retainedFileCountLimit` | `int` | No | `30` | Number of log files to keep; older files are deleted automatically. |
+| `Serilog:WriteTo[File]:fileSizeLimitBytes` | `long` | No | `104857600` (100 MB) | Maximum size per file before rolling to a new segment. |
+| `Serilog:WriteTo[File]:rollOnFileSizeLimit` | `bool` | No | `true` | Create a new segment when the size limit is reached. |
 | `Serilog:Enrich` | `array` | No | `["FromLogContext"]` | Must include `FromLogContext` for structured property enrichment. |
 
 ---
@@ -193,7 +203,23 @@ These files are safe to commit. All secret fields show `""` as a placeholder —
       }
     },
     "WriteTo": [
-      { "Name": "Console" }
+      {
+        "Name": "Console",
+        "Args": {
+          "outputTemplate": "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}"
+        }
+      },
+      {
+        "Name": "File",
+        "Args": {
+          "path": "logs/bot-.log",
+          "rollingInterval": "Day",
+          "retainedFileCountLimit": 30,
+          "fileSizeLimitBytes": 104857600,
+          "rollOnFileSizeLimit": true,
+          "formatter": "Serilog.Formatting.Json.JsonFormatter, Serilog"
+        }
+      }
     ],
     "Enrich": [ "FromLogContext" ]
   }
@@ -246,7 +272,18 @@ These files are safe to commit. All secret fields show `""` as a placeholder —
       }
     },
     "WriteTo": [
-      { "Name": "Console" }
+      { "Name": "Console" },
+      {
+        "Name": "File",
+        "Args": {
+          "path": "logs/api-.log",
+          "rollingInterval": "Day",
+          "retainedFileCountLimit": 30,
+          "fileSizeLimitBytes": 104857600,
+          "rollOnFileSizeLimit": true,
+          "formatter": "Serilog.Formatting.Json.JsonFormatter, Serilog"
+        }
+      }
     ],
     "Enrich": [ "FromLogContext" ]
   }
@@ -361,6 +398,8 @@ services:
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=mymoneytrackingbot;Username=app;Password=${POSTGRES_PASSWORD}
       Api__ApiKey: ${API_KEY}
       Database__MigrateOnStartup: "true"
+    volumes:
+      - ./logs/api:/app/logs
     depends_on:
       postgres:
         condition: service_healthy
@@ -375,6 +414,8 @@ services:
       Bot__UseWebhook: "false"
       ApiClient__BaseUrl: http://api:8080/
       ApiClient__ApiKey: ${API_KEY}
+    volumes:
+      - ./logs/bot:/app/logs
     depends_on:
       api:
         condition: service_healthy

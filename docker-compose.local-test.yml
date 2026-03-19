@@ -30,6 +30,8 @@ services:
       Api__ApiKey: "${API_KEY:-local-dev-api-key}"
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mymoneytrackingbot;Username=app;Password=${POSTGRES_PASSWORD:-dev_password}"
       Database__MigrateOnStartup: "true"
+    volumes:
+      - ./logs/api:/app/logs
     depends_on:
       postgres:
         condition: service_healthy
@@ -44,6 +46,8 @@ services:
       Bot__Token: "${BOT_TOKEN}"
       ApiClient__BaseUrl: "http://api:8080/"
       ApiClient__ApiKey: "${API_KEY:-local-dev-api-key}"
+    volumes:
+      - ./logs/bot:/app/logs
     depends_on:
       - api
 

@@ -128,7 +128,7 @@ Implements all ports. References Application and Domain. Uses **Dapper** with th
 | Categorization | `KeywordCategorizationService` (rule-based, Phase 1) |
 | Message Parser | `RegexMessageParser` — matches patterns like `500 groceries`, `12.50 coffee` |
 | Migrations | **DbUp** (or plain SQL scripts applied at startup) stored in `Infrastructure/Migrations/` |
-| Logging | **Serilog** (Console + File sinks; optionally Seq) |
+| Logging | **Serilog** (Console + rolling File sinks; JSON formatted; 30-day retention, 100 MB per file) |
 | Configuration | `appsettings.json` + environment variable overrides, `IOptions<T>` pattern |
 
 #### Database Schema

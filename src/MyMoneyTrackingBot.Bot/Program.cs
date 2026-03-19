@@ -11,8 +11,7 @@ var builder = Host.CreateApplicationBuilder(args);
 
 builder.Services.AddSerilog(cfg => cfg
     .ReadFrom.Configuration(builder.Configuration)
-    .Enrich.FromLogContext()
-    .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}"));
+    .Enrich.FromLogContext());
 
 builder.Services.Configure<BotOptions>(builder.Configuration.GetSection("Bot"));
 builder.Services.Configure<ApiClientOptions>(builder.Configuration.GetSection("ApiClient"));

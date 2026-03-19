@@ -23,5 +23,14 @@ API_KEY="${API_KEY:-my-secret}"
 read -rsp "Postgres password: " POSTGRES_PASSWORD
 echo
 
+COMPOSE_FILE="$(dirname "$0")/../docker-compose.release-test.yml"
+LOGS_DIR="$(dirname "$0")/../logs"
+mkdir -p "$LOGS_DIR/api" "$LOGS_DIR/bot"
+
+read -rp "Remove old volumes (fresh DB)? [y/N]: " REMOVE_VOLUMES
+if [[ "${REMOVE_VOLUMES:-n}" =~ ^[Yy]$ ]]; then
+  docker compose -f "$COMPOSE_FILE" down -v
+fi
+
 IMAGE_TAG="$IMAGE_TAG" BOT_TOKEN="$BOT_TOKEN" API_KEY="$API_KEY" POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
-  docker compose -f "$(dirname "$0")/../docker-compose.release-test.yml" up
+  docker compose -f "$COMPOSE_FILE" up
