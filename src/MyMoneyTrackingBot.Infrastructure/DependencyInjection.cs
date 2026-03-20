@@ -5,6 +5,9 @@ using MyMoneyTrackingBot.Domain.Repositories;
 using MyMoneyTrackingBot.Infrastructure.Data;
 using MyMoneyTrackingBot.Infrastructure.Migrations;
 using MyMoneyTrackingBot.Infrastructure.Repositories;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Chats.SelectChatByTelegramChatId;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Chats.SetActiveBudget;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Chats.UpsertChat;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Users.SelectUserByTelegramUserId;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Users.UpsertUser;
 using MyMoneyTrackingBot.Infrastructure.Stubs;
@@ -39,13 +42,16 @@ public static class DependencyInjection
         // SQL commands (stateless singletons)
         services.AddSingleton<SelectUserByTelegramUserIdSqlCommand>();
         services.AddSingleton<UpsertUserSqlCommand>();
+        services.AddSingleton<SelectChatByTelegramChatIdSqlCommand>();
+        services.AddSingleton<UpsertChatSqlCommand>();
+        services.AddSingleton<SetActiveBudgetSqlCommand>();
 
         // Repositories (scoped, depend on DapperUnitOfWork)
         services.AddScoped<IUserRepository, DapperUserRepository>();
+        services.AddScoped<IChatRepository, DapperChatRepository>();
 
         // Stubs for repositories not yet implemented with Dapper
         services.AddSingleton<StubDataStore>();
-        services.AddSingleton<IChatRepository, StubChatRepository>();
         services.AddSingleton<IBudgetRepository, StubBudgetRepository>();
         services.AddSingleton<IPurchaseRepository, StubPurchaseRepository>();
         services.AddSingleton<ICategoryRepository, StubCategoryRepository>();

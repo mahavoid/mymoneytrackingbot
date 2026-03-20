@@ -29,4 +29,21 @@ public sealed class Chat
             Title = title
         };
     }
+
+    internal static Chat Reconstitute(
+        Guid id,
+        long telegramChatId,
+        bool isGroup,
+        string? title)
+    {
+        return new Chat
+        {
+            Id = id,
+            TelegramChatId = telegramChatId,
+            IsGroup = isGroup,
+            Title = title is not null
+                ? title.Some()
+                : Option.None<string>()
+        };
+    }
 }
