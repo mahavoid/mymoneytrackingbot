@@ -15,6 +15,11 @@ using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectPersonalBudget
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Chats.SelectChatByTelegramChatId;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Chats.SetActiveBudget;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Chats.UpsertChat;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Purchases.DeletePurchaseById;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Purchases.DeletePurchasesByMessageReference;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Purchases.InsertPurchase;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Purchases.SelectPurchasesByBudget;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Purchases.SelectPurchasesByMessageReference;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Users.SelectUserByTelegramUserId;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Users.UpsertUser;
 using MyMoneyTrackingBot.Infrastructure.Stubs;
@@ -59,15 +64,20 @@ public static class DependencyInjection
         services.AddSingleton<InsertBudgetMemberSqlCommand>();
         services.AddSingleton<SelectBudgetMembersSqlCommand>();
         services.AddSingleton<ExistsBudgetMemberSqlCommand>();
+        services.AddSingleton<InsertPurchaseSqlCommand>();
+        services.AddSingleton<SelectPurchasesByMessageReferenceSqlCommand>();
+        services.AddSingleton<DeletePurchasesByMessageReferenceSqlCommand>();
+        services.AddSingleton<SelectPurchasesByBudgetSqlCommand>();
+        services.AddSingleton<DeletePurchaseByIdSqlCommand>();
 
         // Repositories (scoped, depend on DapperUnitOfWork)
         services.AddScoped<IUserRepository, DapperUserRepository>();
         services.AddScoped<IChatRepository, DapperChatRepository>();
         services.AddScoped<IBudgetRepository, DapperBudgetRepository>();
+        services.AddScoped<IPurchaseRepository, DapperPurchaseRepository>();
 
         // Stubs for repositories not yet implemented with Dapper
         services.AddSingleton<StubDataStore>();
-        services.AddSingleton<IPurchaseRepository, StubPurchaseRepository>();
         services.AddSingleton<ICategoryRepository, StubCategoryRepository>();
         services.AddSingleton<IPurchaseCategorizationService, StubPurchaseCategorizationService>();
 
