@@ -163,14 +163,13 @@
 - [x] `DapperChatRepository` — `UpsertAsync` (called from within `PurchaseService.RecordPurchaseAsync`)
 - [x] `DapperBudgetRepository` — `GetByIdAsync`, `GetActiveBudgetForUserAsync`, `CreateAsync`, `AddMemberAsync`, `GetMembersAsync`
 - [x] `DapperPurchaseRepository` — `CreateAsync`, `GetByMessageReferenceAsync`, `DeleteAsync`, `GetByBudgetAsync`
-- [ ] `DapperCategoryRepository` — `GetSystemCategoriesAsync`, `GetByBudgetAsync`, `GetByIdAsync`
+- [x] `DapperCategoryRepository` — `GetSystemCategoriesAsync`, `GetByBudgetAsync`, `GetByIdAsync`
 - [x] `DapperUnitOfWork` — manages `NpgsqlConnection` and `NpgsqlTransaction` lifetime per request
 - [x] `NpgsqlConnectionFactory` — creates connections from `DatabaseOptions`
 
 ### 3.3 Application Service Implementations (Infrastructure-side)
 
 - [ ] `KeywordCategorizationService` — lower-case label, find best keyword match across system categories, fallback to "Other"
-- [ ] `RegexMessageParser` — regex patterns for `"500 groceries"`, `"12.50 coffee"`, `"1,000 taxi"` (comma as thousands separator)
 
 ### 3.4 Infrastructure Integration Tests
 

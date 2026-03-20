@@ -6,6 +6,9 @@ using MyMoneyTrackingBot.Infrastructure.Data;
 using MyMoneyTrackingBot.Infrastructure.Migrations;
 using MyMoneyTrackingBot.Infrastructure.Repositories;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.ExistsBudgetMember;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Categories.SelectCategoriesByBudget;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Categories.SelectCategoryById;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Categories.SelectSystemCategories;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.InsertBudget;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.InsertBudgetMember;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectActiveBudgetForChat;
@@ -69,16 +72,19 @@ public static class DependencyInjection
         services.AddSingleton<DeletePurchasesByMessageReferenceSqlCommand>();
         services.AddSingleton<SelectPurchasesByBudgetSqlCommand>();
         services.AddSingleton<DeletePurchaseByIdSqlCommand>();
+        services.AddSingleton<SelectSystemCategoriesSqlCommand>();
+        services.AddSingleton<SelectCategoriesByBudgetSqlCommand>();
+        services.AddSingleton<SelectCategoryByIdSqlCommand>();
 
         // Repositories (scoped, depend on DapperUnitOfWork)
         services.AddScoped<IUserRepository, DapperUserRepository>();
         services.AddScoped<IChatRepository, DapperChatRepository>();
         services.AddScoped<IBudgetRepository, DapperBudgetRepository>();
         services.AddScoped<IPurchaseRepository, DapperPurchaseRepository>();
+        services.AddScoped<ICategoryRepository, DapperCategoryRepository>();
 
-        // Stubs for repositories not yet implemented with Dapper
+        // Stubs for services not yet implemented with Dapper
         services.AddSingleton<StubDataStore>();
-        services.AddSingleton<ICategoryRepository, StubCategoryRepository>();
         services.AddSingleton<IPurchaseCategorizationService, StubPurchaseCategorizationService>();
 
         return services;
