@@ -57,4 +57,25 @@ public sealed class Category
             CreatedAt = DateTimeOffset.UtcNow
         };
     }
+
+    internal static Category Reconstitute(
+        Guid id,
+        Guid? budgetId,
+        string name,
+        IReadOnlyList<string> keywords,
+        bool isSystem,
+        DateTimeOffset createdAt)
+    {
+        return new Category
+        {
+            Id = id,
+            BudgetId = budgetId is not null
+                ? budgetId.Value.Some()
+                : Option.None<Guid>(),
+            Name = name,
+            Keywords = keywords,
+            IsSystem = isSystem,
+            CreatedAt = createdAt
+        };
+    }
 }

@@ -75,4 +75,33 @@ public sealed class Purchase
             CreatedAt = DateTimeOffset.UtcNow
         };
     }
+
+    internal static Purchase Reconstitute(
+        Guid id,
+        Guid budgetId,
+        Guid userId,
+        Guid chatId,
+        Guid categoryId,
+        decimal amount,
+        string label,
+        string? comment,
+        long telegramMessageId,
+        DateTimeOffset createdAt)
+    {
+        return new Purchase
+        {
+            Id = id,
+            BudgetId = budgetId,
+            UserId = userId,
+            ChatId = chatId,
+            CategoryId = categoryId,
+            Amount = amount,
+            Label = label,
+            Comment = comment is not null
+                ? comment.Some()
+                : Option.None<string>(),
+            TelegramMessageId = telegramMessageId,
+            CreatedAt = createdAt
+        };
+    }
 }

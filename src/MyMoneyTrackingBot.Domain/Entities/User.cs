@@ -32,6 +32,27 @@ public sealed class User
         };
     }
 
+    internal static User Reconstitute(
+        Guid id,
+        long telegramUserId,
+        string? telegramUsername,
+        long? personalChatId,
+        DateTimeOffset createdAt)
+    {
+        return new User
+        {
+            Id = id,
+            TelegramUserId = telegramUserId,
+            TelegramUsername = telegramUsername is not null
+                ? telegramUsername.Some()
+                : Option.None<string>(),
+            PersonalChatId = personalChatId.HasValue
+                ? personalChatId.Value.Some()
+                : Option.None<long>(),
+            CreatedAt = createdAt
+        };
+    }
+
     /// <summary>
     /// Creates a stub record for a user who has been invited to a budget
     /// but has not yet sent the bot a message.
