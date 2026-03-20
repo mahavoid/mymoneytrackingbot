@@ -46,4 +46,21 @@ public sealed class Budget
             ownerId: ownerId,
             name: DefaultPersonalName,
             currency: DefaultCurrency);
+
+    internal static Budget Reconstitute(
+        Guid id,
+        string name,
+        Guid ownerId,
+        string currency,
+        DateTimeOffset createdAt)
+    {
+        return new Budget
+        {
+            Id = id,
+            Name = name,
+            OwnerId = ownerId,
+            Currency = currency,
+            CreatedAt = createdAt
+        };
+    }
 }

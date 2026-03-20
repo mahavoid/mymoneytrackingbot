@@ -161,7 +161,7 @@
 
 - [x] `DapperUserRepository` — `GetByTelegramUserIdAsync`, `UpsertAsync`
 - [x] `DapperChatRepository` — `UpsertAsync` (called from within `PurchaseService.RecordPurchaseAsync`)
-- [ ] `DapperBudgetRepository` — `GetByIdAsync`, `GetActiveBudgetForUserAsync`, `CreateAsync`, `AddMemberAsync`, `GetMembersAsync`
+- [x] `DapperBudgetRepository` — `GetByIdAsync`, `GetActiveBudgetForUserAsync`, `CreateAsync`, `AddMemberAsync`, `GetMembersAsync`
 - [ ] `DapperPurchaseRepository` — `CreateAsync`, `GetByMessageReferenceAsync`, `DeleteAsync`, `GetByBudgetAsync`
 - [ ] `DapperCategoryRepository` — `GetSystemCategoriesAsync`, `GetByBudgetAsync`, `GetByIdAsync`
 - [ ] `DapperUnitOfWork` — manages `NpgsqlConnection` and `NpgsqlTransaction` lifetime per request

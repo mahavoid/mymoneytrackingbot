@@ -5,6 +5,13 @@ using MyMoneyTrackingBot.Domain.Repositories;
 using MyMoneyTrackingBot.Infrastructure.Data;
 using MyMoneyTrackingBot.Infrastructure.Migrations;
 using MyMoneyTrackingBot.Infrastructure.Repositories;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.ExistsBudgetMember;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.InsertBudget;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.InsertBudgetMember;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectActiveBudgetForChat;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectBudgetById;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectBudgetMembers;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectPersonalBudgetForUser;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Chats.SelectChatByTelegramChatId;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Chats.SetActiveBudget;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Chats.UpsertChat;
@@ -45,14 +52,21 @@ public static class DependencyInjection
         services.AddSingleton<SelectChatByTelegramChatIdSqlCommand>();
         services.AddSingleton<UpsertChatSqlCommand>();
         services.AddSingleton<SetActiveBudgetSqlCommand>();
+        services.AddSingleton<SelectBudgetByIdSqlCommand>();
+        services.AddSingleton<SelectActiveBudgetForChatSqlCommand>();
+        services.AddSingleton<SelectPersonalBudgetForUserSqlCommand>();
+        services.AddSingleton<InsertBudgetSqlCommand>();
+        services.AddSingleton<InsertBudgetMemberSqlCommand>();
+        services.AddSingleton<SelectBudgetMembersSqlCommand>();
+        services.AddSingleton<ExistsBudgetMemberSqlCommand>();
 
         // Repositories (scoped, depend on DapperUnitOfWork)
         services.AddScoped<IUserRepository, DapperUserRepository>();
         services.AddScoped<IChatRepository, DapperChatRepository>();
+        services.AddScoped<IBudgetRepository, DapperBudgetRepository>();
 
         // Stubs for repositories not yet implemented with Dapper
         services.AddSingleton<StubDataStore>();
-        services.AddSingleton<IBudgetRepository, StubBudgetRepository>();
         services.AddSingleton<IPurchaseRepository, StubPurchaseRepository>();
         services.AddSingleton<ICategoryRepository, StubCategoryRepository>();
         services.AddSingleton<IPurchaseCategorizationService, StubPurchaseCategorizationService>();

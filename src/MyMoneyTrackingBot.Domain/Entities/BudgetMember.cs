@@ -53,4 +53,26 @@ public sealed class BudgetMember
             budgetId: budgetId,
             userId: userId,
             role: BudgetMemberRole.Contributor);
+
+    internal static BudgetMember Reconstitute(
+        Guid budgetId,
+        Guid userId,
+        string role,
+        DateTimeOffset joinedAt)
+    {
+        return new BudgetMember
+        {
+            BudgetId = budgetId,
+            UserId = userId,
+            Role = role switch
+            {
+                "owner" => BudgetMemberRole.Owner,
+                "contributor" => BudgetMemberRole.Contributor,
+                _ => throw new ArgumentOutOfRangeException(
+                    paramName: nameof(role),
+                    message: $"Unknown budget member role: '{role}'.")
+            },
+            JoinedAt = joinedAt
+        };
+    }
 }
