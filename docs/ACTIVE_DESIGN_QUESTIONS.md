@@ -17,7 +17,9 @@ The implementation plan (Phase 1.1) says "seven MVP endpoints" and lists 7. But 
 
 **Decision:**
 
+OpenAPI covers all 8 endpoints, but the implementation plan need to clarify which are MVP vs non-MVP. The plan should be updated to explicitly mark `DELETE /purchases/{id}` and `POST /budgets/{id}/members` as non-MVP and deferred to Phase 5, leaving 6 true MVP endpoints in Phase 1.1.
 
+If endpoint is already implemented, it should be noted as such in the plan, even if it's non-MVP. 
 ---
 
 ## 2. `RegexMessageParser` location: Bot or Infrastructure?
@@ -30,6 +32,7 @@ The implementation plan (Phase 1.1) says "seven MVP endpoints" and lists 7. But 
 
 **Decision:**
 
+As per ADR, `RegexMessageParser` is a simple local class in the Bot layer. The architecture doc should be updated to remove it from the Infrastructure table and instead mention it in the Bot section as the chosen message parsing approach for MVP. If future parsing approaches are added (e.g., ML-based), message parsing can be moved to its own service in the Application layer or even an external service, but for now it should be clearly defined as a Bot concern per the ADR. 
 
 ---
 
@@ -43,6 +46,7 @@ In `CONFIGURATION.md`, the Docker Compose example for the **bot** service sets `
 
 **Decision:**
 
+The bot's `ApiClient__BaseUrl` should be updated to `http://api:5000/` to match the API service's configured port. This ensures that when running via Docker Compose, the bot can successfully communicate with the API at the correct address and port. The architecture doc and any other references should also be checked for consistency regarding API ports.
 
 ---
 
@@ -56,6 +60,7 @@ In `CONFIGURATION.md`, the Docker Compose example for the **bot** service sets `
 
 **Decision:**
 
+The budget should be resolved per chat, as the architecture doc and database schema indicate. The implementation plan should be updated to reflect `GetActiveBudgetForChatAsync` instead of `GetActiveBudgetForUserAsync`. This aligns with the intended design where each chat can have its own active budget, and users within that chat share it. If user-specific budgets are needed in the future, that can be added as a separate feature, but for now the focus should be on chat-level budgets as per the original design.
 
 ---
 
@@ -69,6 +74,7 @@ The `ARCHITECTURE.md` data flow shows `POST /purchases` receiving `{ userId, tel
 
 **Decision:**
 
+The data flow diagram in `ARCHITECTURE.md` should be updated to match the actual API contract defined in the OpenAPI spec. This means replacing `userId` with `telegramUserId`, adding `isGroup` and `chatTitle` to the request payload, and ensuring that the flow reflects how the API expects to receive data. The bot, calling the API, does not have access to internal `userId` and must use `telegramUserId` instead, so the diagram should reflect the real data being sent. This will improve clarity and ensure that all documentation is consistent with the implemented API.
 
 ---
 
@@ -82,7 +88,13 @@ The `ARCHITECTURE.md` data flow shows `POST /purchases` receiving `{ userId, tel
 
 **Decision:**
 
+The correct list of methods for `IPurchaseRepository` should be:
+- `Create`
+- `GetByMessageReference`
+- `GetByBudget`
+- `DeleteByMessageReference`
 
+`ARCHITECTURE.md` and all other documents should be updated to reflect this method set, and also current implementation of `IPurchaseRepository` and `DapperPurchaseRepository` should be updated accordingly. Unused sql commands and methods (like `GetById`) should be removed to avoid confusion.
 ---
 
 ## 7. `ICategoryRepository` method mismatch
@@ -95,6 +107,12 @@ The `ARCHITECTURE.md` data flow shows `POST /purchases` receiving `{ userId, tel
 
 **Decision:**
 
+The correct set of methods for `ICategoryRepository` should be:
+- `GetSystemCategories`
+- `GetByBudget`
+- `GetById`
+
+The architecture doc should be updated to include all three methods, and the implementation of `ICategoryRepository` and `DapperCategoryRepository` should be updated accordingly. 
 
 ---
 
@@ -108,6 +126,7 @@ The architecture doc's Infrastructure table lists four Dapper repositories (User
 
 **Decision:**
 
+DapperChatRepository should be added to the architecture doc's.
 
 ---
 
@@ -134,6 +153,7 @@ The coding conventions (copilot-instructions.md) state: *"For all async methods,
 
 **Decision:**
 
+Yes, all the documents should be updated to remove the `Async` suffix from method names to align with the project coding conventions. This includes the implementation plan, architecture doc, and any other references. The method names should be `EnsureUserExists`, `RecordPurchase`, `GetByTelegramUserId`, etc., without the `Async` suffix, while still being implemented as asynchronous methods in C#. This will ensure consistency across the codebase and documentation.
 
 ---
 
@@ -152,6 +172,7 @@ If `/users/ensure` is only called for private-chat messages, a user who first in
 
 **Decision:**
 
+`POST /users/ensure` should be called for every update that leads to a purchase being recorded, regardless of chat type. The request payload can include `personalChatId` only when the message is from a private chat, and omit it for group chats. This ensures that every user interacting with the bot is accounted for in the database, preventing lookup failures when recording purchases from group chats. The architecture doc and bot commands documentation should be updated to reflect this consistent behavior.
 
 ---
 
@@ -167,3 +188,4 @@ Both are used for non-MVP features (`/invite` and `/setbudget`), but the archite
 
 **Decision:**
 
+Missing methods should be added to the implementation plan. If the methods are non-MVP, they should be included in the plan with a note that they are non-MVP -- in phase 5. If they are already implemented, that should be noted in the plan, even if they are non-MVP. This ensures that the plan accurately reflects the current state of the codebase and the intended future work.
