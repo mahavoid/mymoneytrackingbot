@@ -2,7 +2,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MyMoneyTrackingBot.Application.Abstractions;
 using MyMoneyTrackingBot.Domain.Repositories;
+using MyMoneyTrackingBot.Infrastructure.Data;
 using MyMoneyTrackingBot.Infrastructure.Migrations;
+using MyMoneyTrackingBot.Infrastructure.Repositories;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Users.SelectUserByTelegramUserId;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Users.UpsertUser;
 using MyMoneyTrackingBot.Infrastructure.Stubs;
 
 namespace MyMoneyTrackingBot.Infrastructure;
@@ -13,8 +17,39 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        services.AddStubInfrastructure();
+        services.AddDapperInfrastructure(configuration: configuration);
         services.AddSingleton<DatabaseMigrator>();
+
+        return services;
+    }
+
+    public static IServiceCollection AddDapperInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        services.Configure<DatabaseOptions>(
+            configuration.GetSection(key: DatabaseOptions.SectionName));
+
+        services.AddSingleton<NpgsqlConnectionFactory>();
+
+        services.AddScoped<DapperUnitOfWork>();
+        services.AddScoped<IUnitOfWork>(implementationFactory:
+            sp => sp.GetRequiredService<DapperUnitOfWork>());
+
+        // SQL commands (stateless singletons)
+        services.AddSingleton<SelectUserByTelegramUserIdSqlCommand>();
+        services.AddSingleton<UpsertUserSqlCommand>();
+
+        // Repositories (scoped, depend on DapperUnitOfWork)
+        services.AddScoped<IUserRepository, DapperUserRepository>();
+
+        // Stubs for repositories not yet implemented with Dapper
+        services.AddSingleton<StubDataStore>();
+        services.AddSingleton<IChatRepository, StubChatRepository>();
+        services.AddSingleton<IBudgetRepository, StubBudgetRepository>();
+        services.AddSingleton<IPurchaseRepository, StubPurchaseRepository>();
+        services.AddSingleton<ICategoryRepository, StubCategoryRepository>();
+        services.AddSingleton<IPurchaseCategorizationService, StubPurchaseCategorizationService>();
 
         return services;
     }

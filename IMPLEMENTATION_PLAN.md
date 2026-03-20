@@ -159,7 +159,7 @@
 
 ### 3.2 Dapper Repositories
 
-- [ ] `DapperUserRepository` — `GetByTelegramUserIdAsync`, `UpsertAsync`
+- [x] `DapperUserRepository` — `GetByTelegramUserIdAsync`, `UpsertAsync`
 - [ ] `DapperChatRepository` — `UpsertAsync` (called from within `PurchaseService.RecordPurchaseAsync`)
 - [ ] `DapperBudgetRepository` — `GetByIdAsync`, `GetActiveBudgetForUserAsync`, `CreateAsync`, `AddMemberAsync`, `GetMembersAsync`
 - [ ] `DapperPurchaseRepository` — `CreateAsync`, `GetByMessageReferenceAsync`, `DeleteAsync`, `GetByBudgetAsync`

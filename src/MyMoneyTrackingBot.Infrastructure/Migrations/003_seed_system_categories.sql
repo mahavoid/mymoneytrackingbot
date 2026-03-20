@@ -2,14 +2,18 @@
 -- Rows are inserted only when a category with the same name and system scope does not already exist.
 
 INSERT INTO categories (
+    id,
     name,
     keywords,
-    is_system
+    is_system,
+    created_at
 )
 SELECT
+    gen_random_uuid(),
     'Food',
     '["food", "groceries", "supermarket", "restaurant", "cafe", "coffee", "lunch", "dinner", "breakfast", "продукты", "еда"]'::jsonb,
-    true
+    true,
+    now()
 WHERE NOT EXISTS (
     SELECT 1
     FROM categories
@@ -19,14 +23,18 @@ WHERE NOT EXISTS (
 );
 
 INSERT INTO categories (
+    id,
     name,
     keywords,
-    is_system
+    is_system,
+    created_at
 )
 SELECT
+    gen_random_uuid(),
     'Transport',
     '["transport", "taxi", "uber", "bus", "metro", "subway", "train", "fuel", "gas", "parking", "такси", "транспорт"]'::jsonb,
-    true
+    true,
+    now()
 WHERE NOT EXISTS (
     SELECT 1
     FROM categories
@@ -36,14 +44,18 @@ WHERE NOT EXISTS (
 );
 
 INSERT INTO categories (
+    id,
     name,
     keywords,
-    is_system
+    is_system,
+    created_at
 )
 SELECT
+    gen_random_uuid(),
     'Health',
     '["health", "pharmacy", "medicine", "doctor", "dentist", "hospital", "аптека", "лекарства"]'::jsonb,
-    true
+    true,
+    now()
 WHERE NOT EXISTS (
     SELECT 1
     FROM categories
@@ -53,14 +65,18 @@ WHERE NOT EXISTS (
 );
 
 INSERT INTO categories (
+    id,
     name,
     keywords,
-    is_system
+    is_system,
+    created_at
 )
 SELECT
+    gen_random_uuid(),
     'Entertainment',
     '["entertainment", "cinema", "movie", "concert", "game", "netflix", "spotify", "кино", "развлечения"]'::jsonb,
-    true
+    true,
+    now()
 WHERE NOT EXISTS (
     SELECT 1
     FROM categories
@@ -70,14 +86,18 @@ WHERE NOT EXISTS (
 );
 
 INSERT INTO categories (
+    id,
     name,
     keywords,
-    is_system
+    is_system,
+    created_at
 )
 SELECT
+    gen_random_uuid(),
     'Utilities',
     '["utilities", "electricity", "water", "internet", "phone", "rent", "коммунальные", "аренда"]'::jsonb,
-    true
+    true,
+    now()
 WHERE NOT EXISTS (
     SELECT 1
     FROM categories
@@ -87,14 +107,18 @@ WHERE NOT EXISTS (
 );
 
 INSERT INTO categories (
+    id,
     name,
     keywords,
-    is_system
+    is_system,
+    created_at
 )
 SELECT
+    gen_random_uuid(),
     'Other',
     '[]'::jsonb,
-    true
+    true,
+    now()
 WHERE NOT EXISTS (
     SELECT 1
     FROM categories

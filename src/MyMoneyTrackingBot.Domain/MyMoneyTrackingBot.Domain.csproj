@@ -10,4 +10,9 @@
     <PackageReference Include="Optional" Version="4.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="MyMoneyTrackingBot.Infrastructure" />
+    <InternalsVisibleTo Include="MyMoneyTrackingBot.Domain.Tests" />
+  </ItemGroup>
+
 </Project>
