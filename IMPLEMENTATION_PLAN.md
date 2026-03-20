@@ -164,8 +164,8 @@
 - [x] `DapperBudgetRepository` — `GetByIdAsync`, `GetActiveBudgetForUserAsync`, `CreateAsync`, `AddMemberAsync`, `GetMembersAsync`
 - [x] `DapperPurchaseRepository` — `CreateAsync`, `GetByMessageReferenceAsync`, `DeleteAsync`, `GetByBudgetAsync`
 - [ ] `DapperCategoryRepository` — `GetSystemCategoriesAsync`, `GetByBudgetAsync`, `GetByIdAsync`
-- [ ] `DapperUnitOfWork` — manages `NpgsqlConnection` and `NpgsqlTransaction` lifetime per request
-- [ ] `NpgsqlConnectionFactory` — creates connections from `DatabaseOptions`
+- [x] `DapperUnitOfWork` — manages `NpgsqlConnection` and `NpgsqlTransaction` lifetime per request
+- [x] `NpgsqlConnectionFactory` — creates connections from `DatabaseOptions`
 
 ### 3.3 Application Service Implementations (Infrastructure-side)
 
