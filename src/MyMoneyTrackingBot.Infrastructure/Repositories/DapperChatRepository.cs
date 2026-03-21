@@ -47,6 +47,7 @@ internal sealed class DapperChatRepository : IChatRepository
         long telegramChatId,
         bool isGroup,
         Option<string> title,
+        Option<Guid> activeBudgetId,
         CancellationToken ct = default)
     {
         var row = await this.upsertChat.Execute(
@@ -57,7 +58,10 @@ internal sealed class DapperChatRepository : IChatRepository
                 IsGroup: isGroup,
                 Title: title.Match(
                     some: t => t,
-                    none: () => (string?)null)),
+                    none: () => (string?)null),
+                ActiveBudgetId: activeBudgetId.Match(
+                    some: ab => ab,
+                    none: () => (Guid?)null)),
             ct: ct);
 
         return MapToChat(row: row);
@@ -82,6 +86,7 @@ internal sealed class DapperChatRepository : IChatRepository
             id: row.Id,
             telegramChatId: row.TelegramChatId,
             isGroup: row.IsGroup,
-            title: row.Title);
+            title: row.Title,
+            activeBudgetId: row.ActiveBudgetId);
     }
 }

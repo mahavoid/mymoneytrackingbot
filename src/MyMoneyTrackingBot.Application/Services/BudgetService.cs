@@ -9,12 +9,12 @@ namespace MyMoneyTrackingBot.Application.Services;
 
 internal sealed class BudgetService : IBudgetService
 {
-    private readonly IUserRepository _userRepository;
-    private readonly IChatRepository _chatRepository;
-    private readonly IBudgetRepository _budgetRepository;
-    private readonly IPurchaseRepository _purchaseRepository;
-    private readonly ICategoryRepository _categoryRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IUserRepository userRepository;
+    private readonly IChatRepository chatRepository;
+    private readonly IBudgetRepository budgetRepository;
+    private readonly IPurchaseRepository purchaseRepository;
+    private readonly ICategoryRepository categoryRepository;
+    private readonly IUnitOfWork unitOfWork;
 
     public BudgetService(
         IUserRepository userRepository,
@@ -24,12 +24,12 @@ internal sealed class BudgetService : IBudgetService
         ICategoryRepository categoryRepository,
         IUnitOfWork unitOfWork)
     {
-        _userRepository = userRepository;
-        _chatRepository = chatRepository;
-        _budgetRepository = budgetRepository;
-        _purchaseRepository = purchaseRepository;
-        _categoryRepository = categoryRepository;
-        _unitOfWork = unitOfWork;
+        this.userRepository = userRepository;
+        this.chatRepository = chatRepository;
+        this.budgetRepository = budgetRepository;
+        this.purchaseRepository = purchaseRepository;
+        this.categoryRepository = categoryRepository;
+        this.unitOfWork = unitOfWork;
     }
 
     public async Task<BudgetDto> CreateBudget(
@@ -38,10 +38,10 @@ internal sealed class BudgetService : IBudgetService
         string currency,
         CancellationToken ct = default)
     {
-        await _unitOfWork.Begin(ct);
+        await this.unitOfWork.Begin(ct);
         try
         {
-            var userOption = await _userRepository.GetByTelegramUserId(
+            var userOption = await userRepository.GetByTelegramUserId(
                 telegramUserId: telegramUserId,
                 ct: ct);
 
@@ -54,7 +54,7 @@ internal sealed class BudgetService : IBudgetService
                 name: name,
                 currency: currency);
 
-            var savedBudget = await _budgetRepository.Create(
+            var savedBudget = await this.budgetRepository.Create(
                 budget: budget,
                 ct: ct);
 
@@ -62,11 +62,11 @@ internal sealed class BudgetService : IBudgetService
                 budgetId: savedBudget.Id,
                 userId: user.Id);
 
-            await _budgetRepository.AddMember(
+            await this.budgetRepository.AddMember(
                 member: ownerMember,
                 ct: ct);
 
-            await _unitOfWork.Commit(ct);
+            await this.unitOfWork.Commit(ct);
 
             return new BudgetDto(
                 Id: savedBudget.Id,
@@ -77,7 +77,7 @@ internal sealed class BudgetService : IBudgetService
         }
         catch
         {
-            await _unitOfWork.Rollback(ct);
+            await this.unitOfWork.Rollback(ct);
             throw;
         }
     }
@@ -88,10 +88,10 @@ internal sealed class BudgetService : IBudgetService
         long requestingTelegramUserId,
         CancellationToken ct = default)
     {
-        await _unitOfWork.Begin(ct);
+        await this.unitOfWork.Begin(ct);
         try
         {
-            var requestingUserOption = await _userRepository.GetByTelegramUserId(
+            var requestingUserOption = await userRepository.GetByTelegramUserId(
                 telegramUserId: requestingTelegramUserId,
                 ct: ct);
 
@@ -99,7 +99,7 @@ internal sealed class BudgetService : IBudgetService
                 some: u => u,
                 none: () => throw new UserNotFoundException(requestingTelegramUserId));
 
-            var budgetOption = await _budgetRepository.GetById(
+            var budgetOption = await this.budgetRepository.GetById(
                 id: budgetId,
                 ct: ct);
 
@@ -111,7 +111,7 @@ internal sealed class BudgetService : IBudgetService
                 throw new ForbiddenException(
                     $"User {requestingTelegramUserId} is not the owner of budget {budgetId}.");
 
-            var invitedUserOption = await _userRepository.GetByTelegramUserId(
+            var invitedUserOption = await userRepository.GetByTelegramUserId(
                 telegramUserId: invitedTelegramUserId,
                 ct: ct);
 
@@ -119,7 +119,7 @@ internal sealed class BudgetService : IBudgetService
                 some: u => Task.FromResult(u),
                 none: () => CreateStubUser(telegramUserId: invitedTelegramUserId, ct: ct));
 
-            var alreadyMember = await _budgetRepository.IsMember(
+            var alreadyMember = await this.budgetRepository.IsMember(
                 budgetId: budgetId,
                 userId: invitedUser.Id,
                 ct: ct);
@@ -133,17 +133,17 @@ internal sealed class BudgetService : IBudgetService
                 budgetId: budgetId,
                 userId: invitedUser.Id);
 
-            await _budgetRepository.AddMember(
+            await this.budgetRepository.AddMember(
                 member: contributorMember,
                 ct: ct);
 
-            await _unitOfWork.Commit(ct);
+            await this.unitOfWork.Commit(ct);
 
             return true;
         }
         catch
         {
-            await _unitOfWork.Rollback(ct);
+            await this.unitOfWork.Rollback(ct);
             throw;
         }
     }
@@ -155,10 +155,10 @@ internal sealed class BudgetService : IBudgetService
         Option<DateOnly> to,
         CancellationToken ct = default)
     {
-        await _unitOfWork.Begin(ct);
+        await this.unitOfWork.Begin(ct);
         try
         {
-            var requestingUserOption = await _userRepository.GetByTelegramUserId(
+            var requestingUserOption = await this.userRepository.GetByTelegramUserId(
                 telegramUserId: requestingTelegramUserId,
                 ct: ct);
 
@@ -166,7 +166,7 @@ internal sealed class BudgetService : IBudgetService
                 some: u => u,
                 none: () => throw new UserNotFoundException(requestingTelegramUserId));
 
-            var budgetOption = await _budgetRepository.GetById(
+            var budgetOption = await this.budgetRepository.GetById(
                 id: budgetId,
                 ct: ct);
 
@@ -174,7 +174,7 @@ internal sealed class BudgetService : IBudgetService
                 some: b => b,
                 none: () => throw new BudgetNotFoundException(budgetId));
 
-            var isMember = await _budgetRepository.IsMember(
+            var isMember = await this.budgetRepository.IsMember(
                 budgetId: budgetId,
                 userId: requestingUser.Id,
                 ct: ct);
@@ -191,14 +191,14 @@ internal sealed class BudgetService : IBudgetService
                 some: d => (DateTimeOffset?)d.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
                 none: () => null);
 
-            var purchases = await _purchaseRepository.GetByBudget(
+            var purchases = await this.purchaseRepository.GetByBudget(
                 budgetId: budgetId,
                 from: fromUtc,
                 to: toUtc,
                 ct: ct);
 
-            var systemCategories = await _categoryRepository.GetSystemCategories(ct);
-            var budgetCategories = await _categoryRepository.GetByBudget(
+            var systemCategories = await this.categoryRepository.GetSystemCategories(ct);
+            var budgetCategories = await this.categoryRepository.GetByBudget(
                 budgetId: budgetId,
                 ct: ct);
 
@@ -226,13 +226,13 @@ internal sealed class BudgetService : IBudgetService
                 To: to,
                 Categories: categoryGroups);
 
-            await _unitOfWork.Commit(ct);
+            await this.unitOfWork.Commit(ct);
 
             return result;
         }
         catch
         {
-            await _unitOfWork.Rollback(ct);
+            await this.unitOfWork.Rollback(ct);
             throw;
         }
     }
@@ -243,10 +243,10 @@ internal sealed class BudgetService : IBudgetService
         long requestingTelegramUserId,
         CancellationToken ct = default)
     {
-        await _unitOfWork.Begin(ct);
+        await this.unitOfWork.Begin(ct);
         try
         {
-            var chatOption = await _chatRepository.GetByTelegramChatId(
+            var chatOption = await this.chatRepository.GetByTelegramChatId(
                 telegramChatId: telegramChatId,
                 ct: ct);
 
@@ -254,7 +254,7 @@ internal sealed class BudgetService : IBudgetService
                 some: c => c,
                 none: () => throw new ChatNotFoundException(telegramChatId));
 
-            var requestingUserOption = await _userRepository.GetByTelegramUserId(
+            var requestingUserOption = await this.userRepository.GetByTelegramUserId(
                 telegramUserId: requestingTelegramUserId,
                 ct: ct);
 
@@ -262,7 +262,7 @@ internal sealed class BudgetService : IBudgetService
                 some: u => u,
                 none: () => throw new UserNotFoundException(requestingTelegramUserId));
 
-            var budgetOption = await _budgetRepository.GetById(
+            var budgetOption = await this.budgetRepository.GetById(
                 id: budgetId,
                 ct: ct);
 
@@ -270,7 +270,7 @@ internal sealed class BudgetService : IBudgetService
                 some: _ => { },
                 none: () => throw new BudgetNotFoundException(budgetId));
 
-            var isMember = await _budgetRepository.IsMember(
+            var isMember = await this.budgetRepository.IsMember(
                 budgetId: budgetId,
                 userId: requestingUser.Id,
                 ct: ct);
@@ -279,16 +279,16 @@ internal sealed class BudgetService : IBudgetService
                 throw new ForbiddenException(
                     $"User {requestingTelegramUserId} is not a member of budget {budgetId}.");
 
-            await _chatRepository.SetActiveBudget(
+            await this.chatRepository.SetActiveBudget(
                 chatId: chat.Id,
                 budgetId: budgetId,
                 ct: ct);
 
-            await _unitOfWork.Commit(ct);
+            await this.unitOfWork.Commit(ct);
         }
         catch
         {
-            await _unitOfWork.Rollback(ct);
+            await this.unitOfWork.Rollback(ct);
             throw;
         }
     }
@@ -297,7 +297,7 @@ internal sealed class BudgetService : IBudgetService
         long telegramUserId,
         CancellationToken ct)
     {
-        return await _userRepository.Upsert(
+        return await this.userRepository.Upsert(
             telegramUserId: telegramUserId,
             telegramUsername: Option.None<string>(),
             personalChatId: Option.None<long>(),

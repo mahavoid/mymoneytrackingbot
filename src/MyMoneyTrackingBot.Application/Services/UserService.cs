@@ -7,15 +7,15 @@ namespace MyMoneyTrackingBot.Application.Services;
 
 internal sealed class UserService : IUserService
 {
-    private readonly IUserRepository _userRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IUserRepository userRepository;
+    private readonly IUnitOfWork unitOfWork;
 
     public UserService(
         IUserRepository userRepository,
         IUnitOfWork unitOfWork)
     {
-        _userRepository = userRepository;
-        _unitOfWork = unitOfWork;
+        this.userRepository = userRepository;
+        this.unitOfWork = unitOfWork;
     }
 
     public async Task<UserDto> EnsureUserExists(
@@ -24,16 +24,16 @@ internal sealed class UserService : IUserService
         Option<long> personalChatId,
         CancellationToken ct = default)
     {
-        await _unitOfWork.Begin(ct);
+        await this.unitOfWork.Begin(ct);
         try
         {
-            var user = await _userRepository.Upsert(
+            var user = await this.userRepository.Upsert(
                 telegramUserId: telegramUserId,
                 telegramUsername: telegramUsername,
                 personalChatId: personalChatId,
                 ct: ct);
 
-            await _unitOfWork.Commit(ct);
+            await this.unitOfWork.Commit(ct);
 
             return new UserDto(
                 Id: user.Id,
@@ -44,7 +44,7 @@ internal sealed class UserService : IUserService
         }
         catch
         {
-            await _unitOfWork.Rollback(ct);
+            await this.unitOfWork.Rollback(ct);
             throw;
         }
     }

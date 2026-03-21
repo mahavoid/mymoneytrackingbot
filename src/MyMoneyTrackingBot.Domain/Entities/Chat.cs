@@ -9,12 +9,15 @@ public sealed class Chat
     public bool IsGroup { get; private set; }
     public Option<string> Title { get; private set; }
 
+    public Option<Guid> ActiveBudgetId { get; private set; }
+
     private Chat() { }
 
     public static Chat Create(
         long telegramChatId,
         bool isGroup,
-        Option<string> title)
+        Option<string> title,
+        Option<Guid> activeBudgetId)
     {
         if (telegramChatId == 0)
             throw new ArgumentOutOfRangeException(
@@ -26,7 +29,8 @@ public sealed class Chat
             Id = Guid.NewGuid(),
             TelegramChatId = telegramChatId,
             IsGroup = isGroup,
-            Title = title
+            Title = title,
+            ActiveBudgetId = activeBudgetId
         };
     }
 
@@ -34,7 +38,8 @@ public sealed class Chat
         Guid id,
         long telegramChatId,
         bool isGroup,
-        string? title)
+        string? title,
+        Guid? activeBudgetId)
     {
         return new Chat
         {
@@ -43,7 +48,10 @@ public sealed class Chat
             IsGroup = isGroup,
             Title = title is not null
                 ? title.Some()
-                : Option.None<string>()
+                : Option.None<string>(),
+            ActiveBudgetId = activeBudgetId is not null
+                ? activeBudgetId.Value.Some()
+                : Option.None<Guid>(),
         };
     }
 }

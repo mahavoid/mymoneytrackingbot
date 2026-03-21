@@ -13,13 +13,15 @@ public class ChatTests
         var chat = Chat.Create(
             telegramChatId: 123456789L,
             isGroup: false,
-            title: Option.None<string>());
+            title: Option.None<string>(),
+            activeBudgetId: Option.None<Guid>());
 
         // Assert
         chat.Id.Should().NotBe(Guid.Empty);
         chat.TelegramChatId.Should().Be(123456789L);
         chat.IsGroup.Should().BeFalse();
         chat.Title.Should().Be(Option.None<string>());
+        chat.ActiveBudgetId.Should().Be(Option.None<Guid>());
     }
 
     [Fact]
@@ -29,13 +31,15 @@ public class ChatTests
         var chat = Chat.Create(
             telegramChatId: -1001234567890L,
             isGroup: true,
-            title: "Family Group".Some());
+            title: "Family Group".Some(),
+            activeBudgetId: Option.None<Guid>());
 
         // Assert
         chat.Id.Should().NotBe(Guid.Empty);
         chat.TelegramChatId.Should().Be(-1001234567890L);
         chat.IsGroup.Should().BeTrue();
         chat.Title.Should().Be("Family Group".Some());
+        chat.ActiveBudgetId.Should().Be(Option.None<Guid>());
     }
 
     [Fact]
@@ -45,10 +49,12 @@ public class ChatTests
         var chat = Chat.Create(
             telegramChatId: -1001234567890L,
             isGroup: true,
-            title: Option.None<string>());
+            title: Option.None<string>(),
+            activeBudgetId: Option.None<Guid>());
 
         // Assert
         chat.Title.Should().Be(Option.None<string>());
+        chat.ActiveBudgetId.Should().Be(Option.None<Guid>());
     }
 
     [Fact]
@@ -58,10 +64,12 @@ public class ChatTests
         var chat = Chat.Create(
             telegramChatId: -1001234567890L,
             isGroup: true,
-            title: "Work Chat".Some());
+            title: "Work Chat".Some(),
+            activeBudgetId: Option.None<Guid>());
 
         // Assert
         chat.Title.Should().Be("Work Chat".Some());
+        chat.ActiveBudgetId.Should().Be(Option.None<Guid>());
     }
 
     [Fact]
@@ -71,7 +79,8 @@ public class ChatTests
         var act = () => Chat.Create(
             telegramChatId: 0L,
             isGroup: false,
-            title: Option.None<string>());
+            title: Option.None<string>(),
+            activeBudgetId: Option.None<Guid>());
 
         // Assert
         act.Should().Throw<ArgumentOutOfRangeException>();
@@ -85,7 +94,8 @@ public class ChatTests
         var chat = Chat.Create(
             telegramChatId: -1001234567890L,
             isGroup: true,
-            title: Option.None<string>());
+            title: Option.None<string>(),
+            activeBudgetId: Option.None<Guid>());
 
         // Assert
         chat.TelegramChatId.Should().Be(-1001234567890L);
@@ -98,12 +108,14 @@ public class ChatTests
         var a = Chat.Create(
             telegramChatId: 123456789L,
             isGroup: false,
-            title: Option.None<string>());
+            title: Option.None<string>(),
+            activeBudgetId: Option.None<Guid>());
 
         var b = Chat.Create(
             telegramChatId: 123456789L,
             isGroup: false,
-            title: Option.None<string>());
+            title: Option.None<string>(),
+            activeBudgetId: Option.None<Guid>());
 
         // Assert
         a.Id.Should().NotBe(b.Id);

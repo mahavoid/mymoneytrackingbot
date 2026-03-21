@@ -30,7 +30,8 @@ public sealed class PurchaseServiceTests
     private static readonly Chat DefaultChat = Chat.Create(
         telegramChatId: 999L,
         isGroup: false,
-        title: Option.None<string>());
+        title: Option.None<string>(),
+        activeBudgetId: Option.None<Guid>());
 
     private static readonly Category FoodCategory = Category.CreateSystem(
         name: "Food",
@@ -63,6 +64,7 @@ public sealed class PurchaseServiceTests
                 telegramChatId: Arg.Any<long>(),
                 isGroup: Arg.Any<bool>(),
                 title: Arg.Any<Option<string>>(),
+                activeBudgetId: Arg.Any<Option<Guid>>(),
                 ct: Arg.Any<CancellationToken>())
             .Returns(DefaultChat);
 

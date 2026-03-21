@@ -9,7 +9,8 @@ internal sealed class UpsertChatSqlCommand : SqlCommandBase
         Guid Id,
         long TelegramChatId,
         bool IsGroup,
-        string? Title);
+        string? Title,
+        Guid? ActiveBudgetId);
 
     public async Task<ChatRow> Execute(
         DapperUnitOfWork unitOfWork,

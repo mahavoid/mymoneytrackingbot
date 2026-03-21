@@ -33,7 +33,8 @@ public sealed class BudgetServiceTests
     private static readonly Chat DefaultChat = Chat.Create(
         telegramChatId: 999L,
         isGroup: false,
-        title: Option.None<string>());
+        title: Option.None<string>(),
+        activeBudgetId: Option.None<Guid>());
 
     public BudgetServiceTests()
     {
