@@ -87,9 +87,9 @@ Defined in Domain, implemented in Infrastructure:
 
 - `IUserRepository` — `GetByTelegramUserId`, `Upsert`
 - `IChatRepository` — `Upsert`, `GetByTelegramChatId`, `SetActiveBudget(chatId, budgetId)`
-- `IPurchaseRepository` — `Create`, `GetById`, `Delete`
-- `ICategoryRepository` — `GetByBudget`
-- `IBudgetRepository` — `Create`, `AddMember`, `GetById`, `GetActiveBudgetForChat(chatId)`, `GetPersonalBudgetForUser(userId)`
+- `IPurchaseRepository` — `Create`, `GetByMessageReference`, `DeleteByMessageReference`, `GetByBudget`, `Delete`
+- `ICategoryRepository` — `GetSystemCategories`, `GetByBudget`, `GetById`
+- `IBudgetRepository` — `Create`, `AddMember`, `GetById`, `GetActiveBudgetForChat(chatId)`, `GetPersonalBudgetForUser(userId)`, `GetMembers`, `IsMember`
 
 ---
 
@@ -101,15 +101,15 @@ Orchestrates use cases. References Domain only. No MediatR — plain service cla
 
 | Service | Methods |
 |---|---|
-| `UserService` | `EnsureUserExistsAsync(telegramUserId, username, personalChatId?)` → `UserDto` |
-| `PurchaseService` | `RecordPurchaseAsync(...)` → `PurchaseDto`<br>`DeletePurchaseByMessageAsync(telegramChatId, referencedMessageId, requestingUserId)` → `int` (count of deleted purchases) |
-| `BudgetService` | `CreateBudgetAsync(userId, name, currency)` → `BudgetDto`<br>`AddMemberAsync(budgetId, invitedUserId, requestingUserId)` → `bool`<br>`GetBudgetSummaryAsync(budgetId, requestingUserId, dateRange)` → `SummaryDto`<br>`SetActiveBudgetForChatAsync(telegramChatId, budgetId, requestingUserId)` |
+| `UserService` | `EnsureUserExists(telegramUserId, username, personalChatId?)` → `UserDto` |
+| `PurchaseService` | `RecordPurchase(...)` → `PurchaseDto`<br>`DeletePurchaseByMessage(telegramChatId, referencedMessageId, requestingUserId)` → `int` (count of deleted purchases) |
+| `BudgetService` | `CreateBudget(userId, name, currency)` → `BudgetDto`<br>`AddMember(budgetId, invitedUserId, requestingUserId)` → `bool`<br>`GetBudgetSummary(budgetId, requestingUserId, dateRange)` → `SummaryDto`<br>`SetActiveBudgetForChat(telegramChatId, budgetId, requestingUserId)` |
 
 #### Application Interfaces (Ports)
 
 Defined in Application, implemented in Infrastructure:
 
-- `IPurchaseCategorizationService` — `Task<Category> CategorizePurchaseAsync(string label)`
+- `IPurchaseCategorizationService` — `Task<Category> CategorizePurchase(string label)`
 - `IUnitOfWork` — wraps `NpgsqlConnection` and `NpgsqlTransaction` lifetime; used by all service methods (`UserService`, `PurchaseService`, `BudgetService`) to ensure multi-step writes are atomic; exposes `Begin`, `Commit`, `Rollback`
 
 DTOs and result types belong to the Application layer and are the only objects crossing the Application → API boundary.
@@ -124,78 +124,17 @@ Implements all ports. References Application and Domain. Uses **Dapper** with th
 |---|---|
 | Data access | **Dapper** + **Npgsql** — raw SQL with typed mapping |
 | Database | **PostgreSQL 16** |
-| Repositories | `DapperUserRepository`, `DapperPurchaseRepository`, `DapperCategoryRepository`, `DapperBudgetRepository` |
+| Repositories | `DapperUserRepository`, `DapperChatRepository`, `DapperPurchaseRepository`, `DapperCategoryRepository`, `DapperBudgetRepository` |
 | Categorization | `KeywordCategorizationService` (rule-based, Phase 1) |
-| Message Parser | `RegexMessageParser` — matches patterns like `500 groceries`, `12.50 coffee` |
 | Migrations | **DbUp** (or plain SQL scripts applied at startup) stored in `Infrastructure/Migrations/` |
 | Logging | **Serilog** (Console + rolling File sinks; JSON formatted; 30-day retention, 100 MB per file) |
 | Configuration | `appsettings.json` + environment variable overrides, `IOptions<T>` pattern |
 
 #### Database Schema
 
-```sql
-users (
-    id                 UUID PRIMARY KEY,
-    telegram_user_id   BIGINT UNIQUE NOT NULL,
-    telegram_username  TEXT,
-    personal_chat_id   BIGINT UNIQUE,        -- 1-on-1 chat with the bot; NULL until user starts a private chat
-    created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
-)
+> **Single source of truth:** [`DATABASE_SCHEMA.md`](DATABASE_SCHEMA.md) — contains full `CREATE TABLE` statements, indexes, constraints, seed data, and design notes.
 
-chats (
-    id               UUID PRIMARY KEY,
-    telegram_chat_id BIGINT UNIQUE NOT NULL,
-    is_group         BOOLEAN NOT NULL DEFAULT false,
-    title            TEXT,
-    active_budget_id UUID REFERENCES budgets(id)  -- NULL until first purchase; set via SetActiveBudgetAsync
-)
-
-categories (
-    id         UUID PRIMARY KEY,
-    budget_id  UUID REFERENCES budgets(id),  -- NULL = system/base category; set = budget-specific override
-    name       TEXT NOT NULL,
-    keywords   JSONB NOT NULL DEFAULT '[]',
-    is_system  BOOLEAN NOT NULL DEFAULT false,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-)
-
-budgets (
-    id         UUID PRIMARY KEY,
-    name       TEXT NOT NULL,
-    owner_id   UUID NOT NULL REFERENCES users(id),
-    currency   CHAR(3) NOT NULL DEFAULT 'USD',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-)
-
-budget_members (
-    budget_id UUID NOT NULL REFERENCES budgets(id),
-    user_id   UUID NOT NULL REFERENCES users(id),
-    role      TEXT NOT NULL CHECK (role IN ('owner', 'contributor')),
-    joined_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (budget_id, user_id)
-)
-
-purchases (
-    id                  UUID PRIMARY KEY,
-    budget_id           UUID NOT NULL REFERENCES budgets(id),
-    user_id             UUID NOT NULL REFERENCES users(id),
-    chat_id             UUID NOT NULL REFERENCES chats(id),
-    category_id         UUID NOT NULL REFERENCES categories(id),
-    amount              NUMERIC(18, 2) NOT NULL,
-    label               TEXT NOT NULL,
-    comment             TEXT,
-    telegram_message_id BIGINT NOT NULL,
-    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
-)
-```
-
-**Indexes:**
-- `purchases(budget_id, created_at DESC)` — budget summary queries
-- `purchases(user_id, created_at DESC)` — per-user history queries
-- `purchases(chat_id, telegram_message_id)` — reply-based delete lookup
-- `budget_members(user_id)` — look up all budgets for a user
-- `categories(budget_id, name)` — budget-scoped category lookup (NULL budget_id = system categories)
-- `chats(active_budget_id)` — active budget resolution per chat
+Six tables: `users`, `chats`, `budgets`, `budget_members`, `categories`, `purchases`. See [`DATABASE_SCHEMA.md`](DATABASE_SCHEMA.md) for complete definitions.
 
 ---
 
@@ -228,10 +167,11 @@ purchases (
 - Uses the **`Telegram.Bot`** NuGet package
 - Uses `HttpClient` (via typed client / `IApiClient` wrapper) to call the backend API
 - **Polling** mode for local development; **Webhook** mode for production
+- **Message parsing:** `RegexMessageParser` — a lightweight local regex parser in the Bot layer that matches patterns like `500 groceries`, `12.50 coffee` (see ADR for rationale)
 - `UpdateHandler` routes incoming `Message` updates:
-  - Plain text → parse locally with a lightweight regex → `POST /purchases`
+  - Plain text → parse locally with `RegexMessageParser` → `POST /purchases`
   - `/delete` reply → extract `reply_to_message.message_id` → `DELETE /purchases/by-message`
-  - Every update from a **private chat** includes the chat ID in `POST /users/ensure` so `personal_chat_id` is captured and kept up to date
+  - Every update calls `POST /users/ensure` so the user record always exists; `personalChatId` is included when the message is from a **private chat**
 - Sends confirmation or error replies back via `ITelegramBotClient`
 
 ---
@@ -244,15 +184,15 @@ purchases (
 Telegram
   │  Update (Message)
   ▼
-Bot: UpdateHandler.HandleMessageAsync
+Bot: UpdateHandler.Handle
+  │  POST /users/ensure  { telegramUserId, username, personalChatId? }  →  { userId }
   │  Local regex parse: "500 groceries" → { Amount: 500, Label: "groceries" }
-  │  POST /users/ensure  { telegramUserId, username }  →  { userId }
-  │  POST /purchases     { userId, telegramChatId, amount, label, telegramMessageId }
+  │  POST /purchases     { telegramUserId, telegramChatId, isGroup, chatTitle?, amount, label, telegramMessageId }
   ▼
-API: PurchasesController → PurchaseService.RecordPurchaseAsync
-  │  IPurchaseCategorizationService.CategorizePurchaseAsync("groceries") → Category: "Food"
-  │  GetActiveBudgetForChatAsync(chatId) → if None: GetPersonalBudgetForUserAsync(userId)
-  │    → if None: CreatePersonalBudgetAsync + SetActiveBudgetAsync(chatId, budgetId)
+API: PurchaseEndpoints → PurchaseService.RecordPurchase
+  │  IPurchaseCategorizationService.CategorizePurchase("groceries") → Category: "Food"
+  │  GetActiveBudgetForChat(chatId) → if None: GetPersonalBudgetForUser(userId)
+  │    → if None: CreatePersonalBudget + SetActiveBudget(chatId, budgetId)
   │  INSERT INTO purchases ... (via DapperPurchaseRepository)
   ▼
 PostgreSQL
@@ -271,7 +211,7 @@ Telegram
 Bot: UpdateHandler detects /delete + reply present
   │  DELETE /purchases/by-message  { telegramChatId, referencedMessageId=42, requestingUserId }
   ▼
-API: PurchasesController → PurchaseService.DeletePurchaseByMessageAsync
+API: PurchaseEndpoints → PurchaseService.DeletePurchaseByMessage
   │  SELECT all purchases WHERE chat_id = ... AND telegram_message_id = 42
   │  Verify requestingUser is a member of the budget (checked on the first row; all rows share the same budget)
   │  DELETE FROM purchases WHERE chat_id = ... AND telegram_message_id = 42

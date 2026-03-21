@@ -39,14 +39,15 @@
 
 ### 1.1 Documents & Specifications
 
-- [x] **API Contract (OpenAPI spec)** — write an `openapi.yaml` (or generate a Swagger stub) covering all seven MVP endpoints:
-  - `POST /users/ensure`
-  - `POST /purchases`
-  - `DELETE /purchases/by-message`
-  - `DELETE /purchases/{id}`
-  - `GET /budgets/{id}/summary`
-  - `POST /budgets`
-  - `POST /budgets/{id}/members`
+- [x] **API Contract (OpenAPI spec)** — write an `openapi.yaml` covering all eight endpoints (6 MVP + 2 non-MVP):
+  - `POST /users/ensure` _(MVP)_
+  - `POST /purchases` _(MVP)_
+  - `DELETE /purchases/by-message` _(MVP)_
+  - `GET /budgets/{id}/summary` _(MVP)_
+  - `POST /budgets` _(MVP)_
+  - `PUT /chats/{telegramChatId}/active-budget` _(MVP)_
+  - `DELETE /purchases/{id}` _(non-MVP — deferred to Phase 5, returns 501)_
+  - `POST /budgets/{id}/members` _(non-MVP — deferred to Phase 5, implemented)_
 - [x] **Database schema document** — finalise column types, constraints, and indexes (already in `ARCHITECTURE.md`; extract to `docs/DATABASE_SCHEMA.md` for easy reference)
 - [x] **Telegram command list** — document every bot command and expected message format (`docs/BOT_COMMANDS.md`)
 - [x] **Configuration reference** — document every `appsettings` key and required environment variable (`docs/CONFIGURATION.md`)
@@ -103,11 +104,13 @@
 
 #### 2.2.2 Service Implementations (In-Memory / Mock)
 - [x] Service implementations:
-  - [x] `UserService.EnsureUserExistsAsync`
-  - [x] `PurchaseService.RecordPurchaseAsync`
-  - [x] `PurchaseService.DeletePurchaseByMessageAsync`
-  - [x] `BudgetService.CreateBudgetAsync`
-  - [x] `BudgetService.GetBudgetSummaryAsync` _(MVP summary — total spend per category)_
+  - [x] `UserService.EnsureUserExists`
+  - [x] `PurchaseService.RecordPurchase`
+  - [x] `PurchaseService.DeletePurchaseByMessage`
+  - [x] `BudgetService.CreateBudget`
+  - [x] `BudgetService.GetBudgetSummary` _(MVP summary — total spend per category)_
+  - [x] `BudgetService.AddMember` _(non-MVP — Phase 5, implemented)_
+  - [x] `BudgetService.SetActiveBudgetForChat` _(non-MVP — Phase 5, implemented)_
 
 #### 2.2.3 Additional Application Logic
 - [x] Auto-create personal budget logic inside `PurchaseService.RecordPurchase` (first purchase path)
@@ -116,19 +119,19 @@
 ### 2.3 API Layer (`MyMoneyTrackingBot.Api`)
 
 - [x] `Program.cs` — register Application and Infrastructure service collections, configure Serilog, Swagger, problem-details middleware, API key authentication middleware
-- [x] Minimal-API endpoints for all seven MVP routes
+- [x] Minimal-API endpoints for all eight routes (6 MVP + 2 non-MVP)
 - [x] Request / response model validation (using `FluentValidation`)
 - [x] Global exception handler → Problem Details (RFC 7807) responses
 - [x] Swagger UI reachable at `/swagger` in Development environment
 
 ### 2.4 Bot Layer (`MyMoneyTrackingBot.Bot`)
 
-- [x] `IApiClient` interface — mirrors all seven API operations as `Task<T>` methods
+- [x] `IApiClient` interface — mirrors all eight API operations as `Task<T>` methods
 - [x] `UpdateHandler` — routes incoming Telegram updates:
   - `/start` → greeting message
   - Plain text message → local regex parse → `POST /purchases` → reply with confirmation
   - `/delete` reply → `DELETE /purchases/by-message` → reply with confirmation
-  - Every private-chat update → include `personalChatId` in `POST /users/ensure`
+  - Every update calls `POST /users/ensure` (with `personalChatId` when from a private chat)
 - [x] Lightweight local `RegexMessageParser` — parses `"500 groceries"` into `(Amount, Label)`
 - [x] `Program.cs` — configure `Telegram.Bot`, typed `HttpClient` for `IApiClient`, Serilog, `BotOptions` / `ApiOptions`
 - [x] Unit tests in `Bot.Tests` — mock `IApiClient` and `ITelegramBotClient`; test `UpdateHandler` routing and reply logic for each update type
@@ -159,11 +162,11 @@
 
 ### 3.2 Dapper Repositories
 
-- [x] `DapperUserRepository` — `GetByTelegramUserIdAsync`, `UpsertAsync`
-- [x] `DapperChatRepository` — `UpsertAsync` (called from within `PurchaseService.RecordPurchaseAsync`)
-- [x] `DapperBudgetRepository` — `GetByIdAsync`, `GetActiveBudgetForUserAsync`, `CreateAsync`, `AddMemberAsync`, `GetMembersAsync`
-- [x] `DapperPurchaseRepository` — `CreateAsync`, `GetByMessageReferenceAsync`, `DeleteAsync`, `GetByBudgetAsync`
-- [x] `DapperCategoryRepository` — `GetSystemCategoriesAsync`, `GetByBudgetAsync`, `GetByIdAsync`
+- [x] `DapperUserRepository` — `GetByTelegramUserId`, `Upsert`
+- [x] `DapperChatRepository` — `Upsert`, `GetByTelegramChatId`, `SetActiveBudget`
+- [x] `DapperBudgetRepository` — `GetById`, `GetActiveBudgetForChat`, `Create`, `AddMember`, `GetMembers`, `IsMember`
+- [x] `DapperPurchaseRepository` — `Create`, `GetByMessageReference`, `DeleteByMessageReference`, `GetByBudget`, `Delete`
+- [x] `DapperCategoryRepository` — `GetSystemCategories`, `GetByBudget`, `GetById`
 - [x] `DapperUnitOfWork` — manages `NpgsqlConnection` and `NpgsqlTransaction` lifetime per request
 - [x] `NpgsqlConnectionFactory` — creates connections from `DatabaseOptions`
 
@@ -228,15 +231,17 @@
 
 ### 5.1 Shared / Family Budgets
 
-- [ ] `BudgetService.AddMemberAsync` — check caller is budget owner; create stub `User` if invited user has never interacted
-- [ ] `POST /budgets/{id}/members` endpoint wired end-to-end
-- [ ] Bot: `/invite` command — prompt user to share contact; handle `contact` update type; call `AddMemberAsync`
+- [x] `BudgetService.AddMember` — check caller is budget owner; create stub `User` if invited user has never interacted _(already implemented)_
+- [x] `POST /budgets/{id}/members` endpoint wired end-to-end _(already implemented)_
+- [x] `BudgetService.SetActiveBudgetForChat` — per-chat budget selection _(already implemented)_
+- [x] `PUT /chats/{telegramChatId}/active-budget` endpoint wired end-to-end _(already implemented)_
+- [ ] Bot: `/invite` command — prompt user to share contact; handle `contact` update type; call `AddMember`
 - [ ] Bot: `/setbudget` command — list user's budgets; let user pick active one per chat (store mapping in a `chat_budgets` table or in-memory with TTL)
 - [ ] Tests for multi-contributor purchase recording and deletion permissions
 
 ### 5.2 Summary & Reporting Commands
 
-- [ ] `BudgetService.GetBudgetSummaryAsync` — full implementation with date-range filtering, totals per category, per-user breakdown
+- [ ] `BudgetService.GetBudgetSummary` — full implementation with date-range filtering, totals per category, per-user breakdown
 - [ ] Bot: `/summary` → current month summary; `/summary YYYY-MM` for a specific month
 - [ ] API: `GET /budgets/{id}/summary?from=...&to=...` response model finalised
 - [ ] _(Deferred)_ `/export csv` — stream CSV of purchases for the requested period
