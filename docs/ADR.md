@@ -15,3 +15,7 @@ The active budget is resolved per **chat** via `GetActiveBudgetForChat(chatId)`,
 ### No Database-Side Defaults for Timestamps
 
 All `created_at` / `joined_at` timestamps are supplied by the application layer. The database schema has no `DEFAULT now()` clauses — the application is the sole writer and always provides these values explicitly. This ensures deterministic behavior and testability.
+
+### Group Chat Purchase Recording — No Auto-Budget Assignment
+
+When `RecordPurchase` is called for a group chat that has no active budget assigned, `PurchaseService` throws `GroupChatNoBudgetException`. Personal budgets are **never** automatically assigned to group chats. The API maps this exception to **HTTP 422 Unprocessable Entity**. The bot silently discards any purchase message that receives a 422 response, sending no reply to the group. A budget must be explicitly assigned to a group chat via `PUT /chats/{telegramChatId}/active-budget` before purchases can be recorded.

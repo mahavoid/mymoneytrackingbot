@@ -222,6 +222,34 @@ public sealed class PurchaseServiceTests
     }
 
     [Fact]
+    public async Task RecordPurchase_ThrowsGroupChatNoBudgetException_WhenGroupChatHasNoActiveBudget()
+    {
+        // Arrange
+        this.budgetRepository
+            .GetActiveBudgetForChat(
+                chatId: Arg.Any<Guid>(),
+                ct: Arg.Any<CancellationToken>())
+            .Returns(Option.None<Budget>());
+
+        // Act
+        var act = () => this.sut.RecordPurchase(
+            telegramUserId: 100L,
+            telegramChatId: 999L,
+            isGroup: true,
+            chatTitle: Option.None<string>(),
+            amount: 500m,
+            label: "groceries",
+            comment: Option.None<string>(),
+            telegramMessageId: 42L);
+
+        // Assert
+        await act.Should().ThrowAsync<GroupChatNoBudgetException>();
+        await this.budgetRepository.DidNotReceive().Create(
+            budget: Arg.Any<Budget>(),
+            ct: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task RecordPurchase_ThrowsUserNotFoundException_WhenUserNotFound()
     {
         // Arrange

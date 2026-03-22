@@ -30,6 +30,7 @@ internal sealed class GlobalExceptionHandler : IExceptionHandler
             ChatNotFoundException => (StatusCodes.Status404NotFound, "Chat not found."),
             ForbiddenException => (StatusCodes.Status403Forbidden, "Forbidden."),
             AlreadyMemberException => (StatusCodes.Status409Conflict, "Already a member."),
+            GroupChatNoBudgetException => (StatusCodes.Status422UnprocessableEntity, "Group chat has no budget."),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred.")
         };
 

@@ -68,6 +68,8 @@ internal sealed class PurchaseService : IPurchaseService
             var budget = await EnsureActiveBudget(
                 userId: user.Id,
                 chatId: chat.Id,
+                isGroup: isGroup,
+                telegramChatId: telegramChatId,
                 ct: ct);
 
             var category = await this.categorizationService.CategorizePurchase(
@@ -170,6 +172,8 @@ internal sealed class PurchaseService : IPurchaseService
     private async Task<Budget> EnsureActiveBudget(
         Guid userId,
         Guid chatId,
+        bool isGroup,
+        long telegramChatId,
         CancellationToken ct)
     {
         var activeBudget = await this.budgetRepository.GetActiveBudgetForChat(
@@ -178,7 +182,9 @@ internal sealed class PurchaseService : IPurchaseService
 
         return await activeBudget.Match(
             some: budget => Task.FromResult(budget),
-            none: () => FindOrCreatePersonalBudgetAndLink(userId: userId, chatId: chatId, ct: ct));
+            none: () => isGroup
+                ? Task.FromException<Budget>(new GroupChatNoBudgetException(telegramChatId))
+                : FindOrCreatePersonalBudgetAndLink(userId: userId, chatId: chatId, ct: ct));
     }
 
     private async Task<Budget> FindOrCreatePersonalBudgetAndLink(

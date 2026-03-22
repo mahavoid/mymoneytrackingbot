@@ -564,6 +564,41 @@ public sealed class UpdateHandlerTests
     }
 
     // -------------------------------------------------------------------------
+    // Group chat with no budget — silent ignore
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Handle_GroupChatPurchaseWithNoBudget_SilentlyIgnoresWithoutReply()
+    {
+        // Arrange
+        this.apiClient
+            .RecordPurchase(
+                request: Arg.Any<RecordPurchaseRequest>(),
+                ct: Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ApiException(
+                statusCode: 422,
+                message: "Group chat has no budget."));
+
+        var update = BuildUpdate(
+            userId: 100L,
+            chatId: -1001234567890L,
+            chatType: ChatType.Group,
+            text: "500 groceries");
+
+        // Act
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        // Assert
+        await this.botClient
+            .DidNotReceive()
+            .SendRequest(
+                request: Arg.Any<SendMessageRequest>(),
+                cancellationToken: Arg.Any<CancellationToken>());
+    }
+
+    // -------------------------------------------------------------------------
     // Other slash commands are ignored
     // -------------------------------------------------------------------------
 
