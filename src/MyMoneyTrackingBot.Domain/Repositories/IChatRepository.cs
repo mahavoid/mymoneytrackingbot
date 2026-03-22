@@ -9,6 +9,7 @@ public interface IChatRepository
         long telegramChatId,
         bool isGroup,
         Option<string> title,
+        Option<Guid> activeBudgetId,
         CancellationToken ct = default);
     Task<Option<Chat>> GetByTelegramChatId(
         long telegramChatId,

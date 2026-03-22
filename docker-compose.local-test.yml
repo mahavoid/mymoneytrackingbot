@@ -23,10 +23,10 @@ services:
       dockerfile: src/MyMoneyTrackingBot.Api/Dockerfile
     restart: unless-stopped
     ports:
-      - "5050:8080"
+      - "5050:5000"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ASPNETCORE_HTTP_PORTS: "8080"
+      ASPNETCORE_URLS: "http://+:5000"
       Api__ApiKey: "${API_KEY:-local-dev-api-key}"
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mymoneytrackingbot;Username=app;Password=${POSTGRES_PASSWORD:-dev_password}"
       Database__MigrateOnStartup: "true"
@@ -44,7 +44,7 @@ services:
     environment:
       DOTNET_ENVIRONMENT: Development
       Bot__Token: "${BOT_TOKEN}"
-      ApiClient__BaseUrl: "http://api:8080/"
+      ApiClient__BaseUrl: "http://api:5000/"
       ApiClient__ApiKey: "${API_KEY:-local-dev-api-key}"
     volumes:
       - ./logs/bot:/app/logs

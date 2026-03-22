@@ -241,6 +241,10 @@ public sealed class UpdateHandler
                 var confirmation = BuildConfirmationLine(purchase);
                 confirmations.Add(confirmation);
             }
+            catch (ApiException ex) when (ex.StatusCode == 422)
+            {
+                return;
+            }
             catch (Exception ex)
             {
                 this.logger.LogError(

@@ -412,7 +412,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       Bot__Token: ${BOT_TOKEN}
       Bot__UseWebhook: "false"
-      ApiClient__BaseUrl: http://api:8080/
+      ApiClient__BaseUrl: http://api:5000/
       ApiClient__ApiKey: ${API_KEY}
     volumes:
       - ./logs/bot:/app/logs

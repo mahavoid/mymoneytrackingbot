@@ -83,23 +83,9 @@ public static class DependencyInjection
         services.AddScoped<IPurchaseRepository, DapperPurchaseRepository>();
         services.AddScoped<ICategoryRepository, DapperCategoryRepository>();
 
-        // Stubs for services not yet implemented with Dapper
+        // Stub categorization service (rule-based, Phase 1)
         services.AddSingleton<StubDataStore>();
         services.AddSingleton<IPurchaseCategorizationService, StubPurchaseCategorizationService>();
-
-        return services;
-    }
-
-    public static IServiceCollection AddStubInfrastructure(this IServiceCollection services)
-    {
-        services.AddSingleton<StubDataStore>();
-        services.AddSingleton<IUserRepository, StubUserRepository>();
-        services.AddSingleton<IChatRepository, StubChatRepository>();
-        services.AddSingleton<IBudgetRepository, StubBudgetRepository>();
-        services.AddSingleton<IPurchaseRepository, StubPurchaseRepository>();
-        services.AddSingleton<ICategoryRepository, StubCategoryRepository>();
-        services.AddSingleton<IPurchaseCategorizationService, StubPurchaseCategorizationService>();
-        services.AddScoped<IUnitOfWork, StubUnitOfWork>();
 
         return services;
     }

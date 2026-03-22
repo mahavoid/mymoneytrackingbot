@@ -171,7 +171,7 @@ To delete a purchase, reply to the original message with:
 
 **Notes:**
 - No API call is made for the greeting reply itself. This is a purely local response.
-- `POST /users/ensure` is called because **every private-chat message** (including `/start`) triggers it — not because `/start` is special. This keeps the user record current and registers `personal_chat_id` on first contact.
+- `POST /users/ensure` is called because **every message** (including `/start`) triggers it — this keeps the user record current and registers `personal_chat_id` when the message is from a private chat.
 
 ---
 
@@ -378,7 +378,7 @@ CSV columns: `date`, `amount`, `currency`, `label`, `category`, `recorded_by`
 | `message` — `/start` command | Any chat | Send greeting reply |
 | `message` — `/delete` command with `reply_to_message` | Any chat | Delete purchase via `DELETE /purchases/by-message` |
 | `message` — `/delete` command **without** `reply_to_message` | Any chat | Reply with usage hint |
-| `message` — any private chat message | Private chat only | Call `POST /users/ensure` with `personalChatId` to keep the user record current |
+| `message` — any message from any chat | Any chat | Call `POST /users/ensure` (with `personalChatId` when from a private chat) to ensure the user record exists |
 | `message` — `contact` update _(Phase 5)_ | Any chat | Process budget invitation |
 | `callback_query` — budget selection _(Phase 5)_ | Any chat | Confirm active budget change |
 | All other update types | — | Silently ignored; no reply sent |

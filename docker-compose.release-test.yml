@@ -29,10 +29,10 @@ services:
     image: ghcr.io/mahavoid/mymoneytrackingbot-api:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
-      - "5050:8080"
+      - "5050:5000"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ASPNETCORE_HTTP_PORTS: "8080"
+      ASPNETCORE_URLS: "http://+:5000"
       Api__ApiKey: "${API_KEY:-local-dev-api-key}"
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mymoneytrackingbot;Username=app;Password=${POSTGRES_PASSWORD}"
       Database__MigrateOnStartup: "true"
@@ -48,7 +48,7 @@ services:
     environment:
       DOTNET_ENVIRONMENT: Development
       Bot__Token: "${BOT_TOKEN}"
-      ApiClient__BaseUrl: "http://api:8080/"
+      ApiClient__BaseUrl: "http://api:5000/"
       ApiClient__ApiKey: "${API_KEY:-local-dev-api-key}"
     volumes:
       - ./logs/bot:/app/logs

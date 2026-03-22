@@ -10,7 +10,7 @@ namespace MyMoneyTrackingBot.Infrastructure.Stubs;
 /// Shared in-memory data store used by all stub repositories.
 /// Registered as Singleton so data persists across requests.
 /// </summary>
-internal sealed class StubDataStore
+public sealed class StubDataStore
 {
     public Dictionary<long, User> Users { get; } = new();
     public Dictionary<long, Chat> Chats { get; } = new();
@@ -30,7 +30,7 @@ internal sealed class StubDataStore
     public Category OtherCategory => SystemCategories[^1];
 }
 
-internal sealed class StubUnitOfWork : IUnitOfWork
+public sealed class StubUnitOfWork : IUnitOfWork
 {
     public Task Begin(CancellationToken ct = default) => Task.CompletedTask;
     public Task Commit(CancellationToken ct = default) => Task.CompletedTask;
@@ -38,7 +38,7 @@ internal sealed class StubUnitOfWork : IUnitOfWork
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }
 
-internal sealed class StubUserRepository(StubDataStore store) : IUserRepository
+public sealed class StubUserRepository(StubDataStore store) : IUserRepository
 {
     public Task<Option<User>> GetByTelegramUserId(long telegramUserId, CancellationToken ct = default) =>
         Task.FromResult(store.Users.TryGetValue(telegramUserId, out var user)
@@ -61,17 +61,22 @@ internal sealed class StubUserRepository(StubDataStore store) : IUserRepository
     }
 }
 
-internal sealed class StubChatRepository(StubDataStore store) : IChatRepository
+public sealed class StubChatRepository(StubDataStore store) : IChatRepository
 {
     public Task<Chat> Upsert(
         long telegramChatId,
         bool isGroup,
         Option<string> title,
+        Option<Guid> activeBudgetId,
         CancellationToken ct = default)
     {
         if (!store.Chats.TryGetValue(telegramChatId, out var chat))
         {
-            chat = Chat.Create(telegramChatId, isGroup, title);
+            chat = Chat.Create(
+                telegramChatId: telegramChatId,
+                isGroup: isGroup,
+                title: title,
+                activeBudgetId: activeBudgetId);
             store.Chats[telegramChatId] = chat;
         }
 
@@ -90,7 +95,7 @@ internal sealed class StubChatRepository(StubDataStore store) : IChatRepository
     }
 }
 
-internal sealed class StubBudgetRepository(StubDataStore store) : IBudgetRepository
+public sealed class StubBudgetRepository(StubDataStore store) : IBudgetRepository
 {
     public Task<Option<Budget>> GetById(Guid id, CancellationToken ct = default) =>
         Task.FromResult(store.Budgets.TryGetValue(id, out var budget)
@@ -133,7 +138,7 @@ internal sealed class StubBudgetRepository(StubDataStore store) : IBudgetReposit
         Task.FromResult(store.Members.Any(m => m.BudgetId == budgetId && m.UserId == userId));
 }
 
-internal sealed class StubPurchaseRepository(StubDataStore store) : IPurchaseRepository
+public sealed class StubPurchaseRepository(StubDataStore store) : IPurchaseRepository
 {
     public Task<Purchase> Create(Purchase purchase, CancellationToken ct = default)
     {
@@ -181,7 +186,7 @@ internal sealed class StubPurchaseRepository(StubDataStore store) : IPurchaseRep
     }
 }
 
-internal sealed class StubCategoryRepository(StubDataStore store) : ICategoryRepository
+public sealed class StubCategoryRepository(StubDataStore store) : ICategoryRepository
 {
     public Task<IReadOnlyList<Category>> GetSystemCategories(CancellationToken ct = default) =>
         Task.FromResult(store.SystemCategories);
@@ -196,7 +201,7 @@ internal sealed class StubCategoryRepository(StubDataStore store) : ICategoryRep
     }
 }
 
-internal sealed class StubPurchaseCategorizationService(StubDataStore store) : IPurchaseCategorizationService
+public sealed class StubPurchaseCategorizationService(StubDataStore store) : IPurchaseCategorizationService
 {
     public Task<Category> CategorizePurchase(string label, CancellationToken ct = default)
     {
