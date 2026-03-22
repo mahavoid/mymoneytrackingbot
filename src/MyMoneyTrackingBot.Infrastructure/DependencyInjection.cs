@@ -25,7 +25,7 @@ using MyMoneyTrackingBot.Infrastructure.SqlCommands.Purchases.SelectPurchasesByB
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Purchases.SelectPurchasesByMessageReference;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Users.SelectUserByTelegramUserId;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Users.UpsertUser;
-using MyMoneyTrackingBot.Infrastructure.Stubs;
+using MyMoneyTrackingBot.Infrastructure.Services;
 
 namespace MyMoneyTrackingBot.Infrastructure;
 
@@ -83,9 +83,8 @@ public static class DependencyInjection
         services.AddScoped<IPurchaseRepository, DapperPurchaseRepository>();
         services.AddScoped<ICategoryRepository, DapperCategoryRepository>();
 
-        // Stub categorization service (rule-based, Phase 1)
-        services.AddSingleton<StubDataStore>();
-        services.AddSingleton<IPurchaseCategorizationService, StubPurchaseCategorizationService>();
+        // Keyword-based categorization service
+        services.AddScoped<IPurchaseCategorizationService, KeywordCategorizationService>();
 
         return services;
     }

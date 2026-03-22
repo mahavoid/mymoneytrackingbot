@@ -172,7 +172,7 @@
 
 ### 3.3 Application Service Implementations (Infrastructure-side)
 
-- [ ] `KeywordCategorizationService` — lower-case label, find best keyword match across system categories, fallback to "Other"
+- [x] `KeywordCategorizationService` — lower-case label, find best keyword match across system categories, fallback to "Other"
 
 ### 3.4 Infrastructure Integration Tests
 
