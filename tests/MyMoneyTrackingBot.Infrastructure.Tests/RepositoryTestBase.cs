@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using MyMoneyTrackingBot.Application.Abstractions;
 using MyMoneyTrackingBot.Infrastructure.Tests.Fixtures;
 
 namespace MyMoneyTrackingBot.Infrastructure.Tests;
@@ -9,7 +10,15 @@ public abstract class RepositoryTestBase(PostgreSqlContainerFixture fixture)
 {
     private readonly ServiceProvider serviceProvider = BuildServiceProvider(fixture.ConnectionString);
 
-    protected IServiceScope CreateScope() => this.serviceProvider.CreateScope();
+    protected async Task<TestScope> BeginAsync()
+    {
+        var scope = this.serviceProvider.CreateScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        await unitOfWork.Begin();
+        return new TestScope(
+            scope: scope,
+            unitOfWork: unitOfWork);
+    }
 
     public void Dispose() => this.serviceProvider.Dispose();
 
