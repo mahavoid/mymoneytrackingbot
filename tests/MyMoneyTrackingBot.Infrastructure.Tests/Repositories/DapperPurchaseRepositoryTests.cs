@@ -14,7 +14,7 @@ public sealed class DapperPurchaseRepositoryTests(PostgreSqlContainerFixture fix
     public async Task Create_WhenCalled_StoresPurchaseAndReturnsIt()
     {
         // Arrange
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var (budget, user, chat, category) = await CreatePrerequisitesAsync(ctx);
 
         var purchase = Purchase.Create(
@@ -50,7 +50,7 @@ public sealed class DapperPurchaseRepositoryTests(PostgreSqlContainerFixture fix
     public async Task Create_WhenCommentIsNone_StoresPurchaseWithoutComment()
     {
         // Arrange
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var (budget, user, chat, category) = await CreatePrerequisitesAsync(ctx);
 
         var purchase = Purchase.Create(
@@ -76,7 +76,7 @@ public sealed class DapperPurchaseRepositoryTests(PostgreSqlContainerFixture fix
     public async Task GetByMessageReference_WhenPurchaseExists_ReturnsPurchase()
     {
         // Arrange
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var (budget, user, chat, category) = await CreatePrerequisitesAsync(ctx);
         var telegramMessageId = NextId();
 
@@ -112,7 +112,7 @@ public sealed class DapperPurchaseRepositoryTests(PostgreSqlContainerFixture fix
     public async Task GetByMessageReference_WhenNoPurchaseExists_ReturnsEmptyList()
     {
         // Arrange
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var (budget, user, chat, _) = await CreatePrerequisitesAsync(ctx);
 
         // Act — message ID that was never used
@@ -132,7 +132,7 @@ public sealed class DapperPurchaseRepositoryTests(PostgreSqlContainerFixture fix
     public async Task DeleteByMessageReference_WhenPurchaseExists_DeletesItAndReturnsCount()
     {
         // Arrange
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var (budget, user, chat, category) = await CreatePrerequisitesAsync(ctx);
         var telegramMessageId = NextId();
 
@@ -162,7 +162,7 @@ public sealed class DapperPurchaseRepositoryTests(PostgreSqlContainerFixture fix
         deletedCount.Should().Be(1);
 
         // Verify it's gone
-        using var verifyCtx = await this.BeginAsync();
+        await using var verifyCtx = await this.BeginAsync();
         var remaining = await verifyCtx.Resolve<IPurchaseRepository>().GetByMessageReference(reference: reference);
         await verifyCtx.UnitOfWork.Commit();
 
@@ -173,7 +173,7 @@ public sealed class DapperPurchaseRepositoryTests(PostgreSqlContainerFixture fix
     public async Task GetByBudget_WhenPurchasesExist_ReturnsPurchasesForThatBudget()
     {
         // Arrange
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var (budget, user, chat, category) = await CreatePrerequisitesAsync(ctx);
         var purchaseRepo = ctx.Resolve<IPurchaseRepository>();
 
@@ -215,7 +215,7 @@ public sealed class DapperPurchaseRepositoryTests(PostgreSqlContainerFixture fix
     public async Task GetByBudget_WhenFilteredByDateRange_ReturnsOnlyMatchingPurchases()
     {
         // Arrange
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var (budget, user, chat, category) = await CreatePrerequisitesAsync(ctx);
         var purchaseRepo = ctx.Resolve<IPurchaseRepository>();
 
@@ -232,7 +232,7 @@ public sealed class DapperPurchaseRepositoryTests(PostgreSqlContainerFixture fix
         await ctx.UnitOfWork.Commit();
 
         // Act — query with a future "from" date that excludes all records
-        using var queryCtx = await this.BeginAsync();
+        await using var queryCtx = await this.BeginAsync();
         var results = await queryCtx.Resolve<IPurchaseRepository>().GetByBudget(
             budgetId: budget.Id,
             from: DateTimeOffset.UtcNow.AddDays(1),
@@ -248,7 +248,7 @@ public sealed class DapperPurchaseRepositoryTests(PostgreSqlContainerFixture fix
     public async Task Delete_WhenPurchaseExists_DeletesAndReturnsTrue()
     {
         // Arrange
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var (budget, user, chat, category) = await CreatePrerequisitesAsync(ctx);
 
         var purchase = Purchase.Create(
@@ -272,7 +272,7 @@ public sealed class DapperPurchaseRepositoryTests(PostgreSqlContainerFixture fix
         // Assert
         deleted.Should().BeTrue();
 
-        using var verifyCtx = await this.BeginAsync();
+        await using var verifyCtx = await this.BeginAsync();
         var results = await verifyCtx.Resolve<IPurchaseRepository>().GetByBudget(
             budgetId: budget.Id,
             from: null,
@@ -286,7 +286,7 @@ public sealed class DapperPurchaseRepositoryTests(PostgreSqlContainerFixture fix
     public async Task Delete_WhenPurchaseDoesNotExist_ReturnsFalse()
     {
         // Arrange & Act
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var deleted = await ctx.Resolve<IPurchaseRepository>().Delete(id: Guid.NewGuid());
 
         await ctx.UnitOfWork.Commit();

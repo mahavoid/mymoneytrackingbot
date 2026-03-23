@@ -5,15 +5,15 @@ namespace MyMoneyTrackingBot.Infrastructure.Data;
 
 internal sealed class NpgsqlConnectionFactory
 {
-    private readonly string connectionString;
+    private readonly NpgsqlDataSource dataSource;
 
     public NpgsqlConnectionFactory(IOptions<DatabaseOptions> options)
     {
-        this.connectionString = options.Value.Postgres;
+        this.dataSource = new NpgsqlDataSourceBuilder(connectionString: options.Value.Postgres).Build();
     }
 
     public NpgsqlConnection Create()
     {
-        return new NpgsqlConnection(connectionString: this.connectionString);
+        return this.dataSource.CreateConnection();
     }
 }

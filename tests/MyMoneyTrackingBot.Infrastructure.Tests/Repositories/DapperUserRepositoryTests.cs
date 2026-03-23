@@ -15,7 +15,7 @@ public sealed class DapperUserRepositoryTests(PostgreSqlContainerFixture fixture
         var telegramUserId = NextId();
 
         // Act
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var repo = ctx.Resolve<IUserRepository>();
 
         var user = await repo.Upsert(
@@ -41,7 +41,7 @@ public sealed class DapperUserRepositoryTests(PostgreSqlContainerFixture fixture
         // Arrange
         var telegramUserId = NextId();
 
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var repo = ctx.Resolve<IUserRepository>();
 
         // Act
@@ -68,7 +68,7 @@ public sealed class DapperUserRepositoryTests(PostgreSqlContainerFixture fixture
         // Arrange
         var telegramUserId = NextId();
 
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var repo = ctx.Resolve<IUserRepository>();
 
         await repo.Upsert(
@@ -95,7 +95,7 @@ public sealed class DapperUserRepositoryTests(PostgreSqlContainerFixture fixture
         // Arrange
         var telegramUserId = NextId();
 
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var repo = ctx.Resolve<IUserRepository>();
 
         await repo.Upsert(
@@ -119,7 +119,7 @@ public sealed class DapperUserRepositoryTests(PostgreSqlContainerFixture fixture
     public async Task GetByTelegramUserId_WhenUserDoesNotExist_ReturnsNone()
     {
         // Arrange & Act
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var repo = ctx.Resolve<IUserRepository>();
 
         var result = await repo.GetByTelegramUserId(telegramUserId: NextId());

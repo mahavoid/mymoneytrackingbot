@@ -45,6 +45,8 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        Dapper.SqlMapper.AddTypeHandler(new DateTimeOffsetTypeHandler());
+
         services.Configure<DatabaseOptions>(
             configuration.GetSection(key: DatabaseOptions.SectionName));
 

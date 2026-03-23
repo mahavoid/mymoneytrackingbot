@@ -16,7 +16,7 @@ public sealed class DapperChatRepositoryTests(PostgreSqlContainerFixture fixture
         var telegramChatId = NextId();
 
         // Act
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var repo = ctx.Resolve<IChatRepository>();
 
         var chat = await repo.Upsert(
@@ -42,7 +42,7 @@ public sealed class DapperChatRepositoryTests(PostgreSqlContainerFixture fixture
         var telegramChatId = NextId();
 
         // Act
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var repo = ctx.Resolve<IChatRepository>();
 
         var chat = await repo.Upsert(
@@ -65,7 +65,7 @@ public sealed class DapperChatRepositoryTests(PostgreSqlContainerFixture fixture
         // Arrange
         var telegramChatId = NextId();
 
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var repo = ctx.Resolve<IChatRepository>();
 
         // Act
@@ -94,7 +94,7 @@ public sealed class DapperChatRepositoryTests(PostgreSqlContainerFixture fixture
         // Arrange
         var telegramChatId = NextId();
 
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var repo = ctx.Resolve<IChatRepository>();
 
         await repo.Upsert(
@@ -120,7 +120,7 @@ public sealed class DapperChatRepositoryTests(PostgreSqlContainerFixture fixture
     public async Task GetByTelegramChatId_WhenChatDoesNotExist_ReturnsNone()
     {
         // Arrange & Act
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var repo = ctx.Resolve<IChatRepository>();
 
         var result = await repo.GetByTelegramChatId(telegramChatId: NextId());
@@ -135,7 +135,7 @@ public sealed class DapperChatRepositoryTests(PostgreSqlContainerFixture fixture
     public async Task SetActiveBudget_WhenCalled_UpdatesActiveBudgetOnChat()
     {
         // Arrange — create a user and budget as prerequisites
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var userRepo = ctx.Resolve<IUserRepository>();
         var budgetRepo = ctx.Resolve<IBudgetRepository>();
         var chatRepo = ctx.Resolve<IChatRepository>();

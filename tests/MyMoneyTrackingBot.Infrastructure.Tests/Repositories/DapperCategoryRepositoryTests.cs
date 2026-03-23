@@ -11,7 +11,7 @@ public sealed class DapperCategoryRepositoryTests(PostgreSqlContainerFixture fix
     public async Task GetSystemCategories_ReturnsOnlySystemCategoriesWithNoBudgetAssociation()
     {
         // Arrange & Act
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var categories = await ctx.Resolve<ICategoryRepository>().GetSystemCategories();
 
         await ctx.UnitOfWork.Commit();
@@ -27,7 +27,7 @@ public sealed class DapperCategoryRepositoryTests(PostgreSqlContainerFixture fix
     public async Task GetSystemCategories_ReturnsOrderedByName()
     {
         // Arrange & Act
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var categories = await ctx.Resolve<ICategoryRepository>().GetSystemCategories();
 
         await ctx.UnitOfWork.Commit();
@@ -41,7 +41,7 @@ public sealed class DapperCategoryRepositoryTests(PostgreSqlContainerFixture fix
     public async Task GetById_WhenCategoryHasKeywords_DeserializesKeywordsFromJsonb()
     {
         // Arrange — find a seeded category that has keywords stored as JSONB and verify the mapping
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var categoryRepo = ctx.Resolve<ICategoryRepository>();
         var systemCategories = await categoryRepo.GetSystemCategories();
         var withKeywords = systemCategories.First(c => c.Keywords.Count > 0);
@@ -62,7 +62,7 @@ public sealed class DapperCategoryRepositoryTests(PostgreSqlContainerFixture fix
     public async Task GetById_WhenCategoryExists_ReturnsCategory()
     {
         // Arrange — load a seeded system category and look it up by ID
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var categoryRepo = ctx.Resolve<ICategoryRepository>();
         var systemCategories = await categoryRepo.GetSystemCategories();
         var expected = systemCategories[0];
@@ -84,7 +84,7 @@ public sealed class DapperCategoryRepositoryTests(PostgreSqlContainerFixture fix
     public async Task GetById_WhenCategoryDoesNotExist_ReturnsNone()
     {
         // Arrange & Act
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var result = await ctx.Resolve<ICategoryRepository>().GetById(id: Guid.NewGuid());
 
         await ctx.UnitOfWork.Commit();
@@ -97,7 +97,7 @@ public sealed class DapperCategoryRepositoryTests(PostgreSqlContainerFixture fix
     public async Task GetByBudget_WhenNoBudgetSpecificCategoriesExist_ReturnsEmptyList()
     {
         // Arrange — no custom categories seeded for any budget
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
 
         // Act
         var results = await ctx.Resolve<ICategoryRepository>().GetByBudget(budgetId: Guid.NewGuid());

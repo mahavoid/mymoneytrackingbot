@@ -3,7 +3,7 @@ using MyMoneyTrackingBot.Application.Abstractions;
 
 namespace MyMoneyTrackingBot.Infrastructure.Tests;
 
-public sealed class TestScope : IDisposable
+public sealed class TestScope : IAsyncDisposable
 {
     private readonly IServiceScope scope;
 
@@ -20,5 +20,11 @@ public sealed class TestScope : IDisposable
     public T Resolve<T>() where T : notnull =>
         this.scope.ServiceProvider.GetRequiredService<T>();
 
-    public void Dispose() => this.scope.Dispose();
+    public async ValueTask DisposeAsync()
+    {
+        if (this.scope is IAsyncDisposable asyncScope)
+            await asyncScope.DisposeAsync();
+        else
+            this.scope.Dispose();
+    }
 }

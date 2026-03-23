@@ -13,7 +13,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
     public async Task Create_WhenCalled_StoresBudgetAndReturnsIt()
     {
         // Arrange
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var user = await CreateUserAsync(ctx);
         var budget = Budget.Create(
             ownerId: user.Id,
@@ -37,7 +37,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
     public async Task GetById_WhenBudgetExists_ReturnsBudget()
     {
         // Arrange
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var user = await CreateUserAsync(ctx);
         var budgetRepo = ctx.Resolve<IBudgetRepository>();
         var created = await budgetRepo.Create(budget: Budget.CreatePersonal(ownerId: user.Id));
@@ -59,7 +59,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
     public async Task GetById_WhenBudgetDoesNotExist_ReturnsNone()
     {
         // Arrange & Act
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var result = await ctx.Resolve<IBudgetRepository>().GetById(id: Guid.NewGuid());
 
         await ctx.UnitOfWork.Commit();
@@ -72,7 +72,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
     public async Task AddMember_WhenCalled_StoresMemberRecord()
     {
         // Arrange
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var user = await CreateUserAsync(ctx);
         var budgetRepo = ctx.Resolve<IBudgetRepository>();
         var budget = await budgetRepo.Create(budget: Budget.CreatePersonal(ownerId: user.Id));
@@ -86,7 +86,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
         await ctx.UnitOfWork.Commit();
 
         // Assert — verify via GetMembers
-        using var verifyCtx = await this.BeginAsync();
+        await using var verifyCtx = await this.BeginAsync();
         var members = await verifyCtx.Resolve<IBudgetRepository>().GetMembers(budgetId: budget.Id);
         await verifyCtx.UnitOfWork.Commit();
 
@@ -100,7 +100,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
     public async Task GetMembers_WhenMultipleMembersAdded_ReturnsAllMembers()
     {
         // Arrange
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var owner = await CreateUserAsync(ctx);
         var contributor = await CreateUserAsync(ctx);
         var budgetRepo = ctx.Resolve<IBudgetRepository>();
@@ -123,7 +123,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
     public async Task IsMember_WhenUserIsBudgetMember_ReturnsTrue()
     {
         // Arrange
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var user = await CreateUserAsync(ctx);
         var budgetRepo = ctx.Resolve<IBudgetRepository>();
         var budget = await budgetRepo.Create(budget: Budget.CreatePersonal(ownerId: user.Id));
@@ -144,7 +144,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
     public async Task IsMember_WhenUserIsNotBudgetMember_ReturnsFalse()
     {
         // Arrange
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var user = await CreateUserAsync(ctx);
         var budgetRepo = ctx.Resolve<IBudgetRepository>();
         var budget = await budgetRepo.Create(budget: Budget.CreatePersonal(ownerId: user.Id));
@@ -164,7 +164,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
     public async Task GetPersonalBudgetForUser_WhenOwnerHasPersonalBudget_ReturnsBudget()
     {
         // Arrange — personal budget query uses: WHERE owner_id = @UserId AND name = 'Personal'
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var user = await CreateUserAsync(ctx);
         var budgetRepo = ctx.Resolve<IBudgetRepository>();
         var created = await budgetRepo.Create(budget: Budget.CreatePersonal(ownerId: user.Id));
@@ -186,7 +186,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
     public async Task GetPersonalBudgetForUser_WhenUserHasNoBudget_ReturnsNone()
     {
         // Arrange & Act
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var user = await CreateUserAsync(ctx);
         var result = await ctx.Resolve<IBudgetRepository>().GetPersonalBudgetForUser(userId: user.Id);
 
@@ -200,7 +200,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
     public async Task GetActiveBudgetForChat_WhenActiveBudgetIsSet_ReturnsBudget()
     {
         // Arrange — GetActiveBudgetForChat queries via: JOIN chats ON active_budget_id WHERE c.id = @ChatId
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var user = await CreateUserAsync(ctx);
         var budgetRepo = ctx.Resolve<IBudgetRepository>();
         var chatRepo = ctx.Resolve<IChatRepository>();
@@ -233,7 +233,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
     public async Task GetActiveBudgetForChat_WhenNoActiveBudgetSet_ReturnsNone()
     {
         // Arrange
-        using var ctx = await this.BeginAsync();
+        await using var ctx = await this.BeginAsync();
         var chatRepo = ctx.Resolve<IChatRepository>();
 
         var chat = await chatRepo.Upsert(
