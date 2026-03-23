@@ -176,9 +176,9 @@
 
 ### 3.4 Infrastructure Integration Tests
 
-- [ ] Add `tests/MyMoneyTrackingBot.Infrastructure.Tests` project
-- [ ] Use **Testcontainers** (`Testcontainers.PostgreSql`) to spin up a real PostgreSQL container per test class
-- [ ] Run migrations before each test class (`DatabaseMigrator`)
+- [x] Add `tests/MyMoneyTrackingBot.Infrastructure.Tests` project
+- [x] Use **Testcontainers** (`Testcontainers.PostgreSql`) to spin up a real PostgreSQL container per test class
+- [x] Run migrations before each test class (`DatabaseMigrator`)
 - [ ] Integration tests for each repository (CRUD round-trips)
 - [ ] Integration tests for `KeywordCategorizationService` (known label → expected category)
 - [ ] Add infrastructure test run as a separate job in the CI workflow (requires Docker)
