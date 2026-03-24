@@ -43,11 +43,11 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:5000/health || exit 1"]
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/5000' 2>/dev/null || exit 1"]
       interval: 15s
       timeout: 5s
-      retries: 5
-      start_period: 30s
+      retries: 10
+      start_period: 90s
 
   bot:
     image: ghcr.io/mahavoid/mymoneytrackingbot-bot:${IMAGE_TAG:-release_latest}

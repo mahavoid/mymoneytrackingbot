@@ -21,6 +21,8 @@ read -rsp "Postgres password [dev_password]: " POSTGRES_PASSWORD
 echo
 POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-dev_password}"
 
+export BOT_TOKEN API_KEY POSTGRES_PASSWORD
+
 COMPOSE_FILE="$(dirname "$0")/../docker-compose.local-test.yml"
 LOGS_DIR="$(dirname "$0")/../logs"
 mkdir -p "$LOGS_DIR/api" "$LOGS_DIR/bot"
@@ -30,5 +32,4 @@ if [[ "${REMOVE_VOLUMES:-n}" =~ ^[Yy]$ ]]; then
   docker compose -f "$COMPOSE_FILE" down -v
 fi
 
-BOT_TOKEN="$BOT_TOKEN" API_KEY="$API_KEY" POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
-  docker compose -f "$COMPOSE_FILE" up --build
+docker compose -f "$COMPOSE_FILE" up --build
