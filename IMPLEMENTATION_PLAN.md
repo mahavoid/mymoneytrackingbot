@@ -216,7 +216,7 @@
 - [x] `scripts/run-local.sh` — interactive prompt for `BOT_TOKEN`, `API_KEY`, `POSTGRES_PASSWORD`; validates token format; invokes `docker-compose.local-test.yml --build`
 - [x] `scripts/run-release.sh` — same for release images; prompts for `IMAGE_TAG`
 - [x] Secrets injected exclusively via environment variables — no secrets committed to source control
-- [ ] Add `GET /health` probe to the `api` service in `docker-compose.local-test.yml` and `docker-compose.release-test.yml`, then change `bot`'s `depends_on` from a plain service name to `api: condition: service_healthy` so the bot does not start before the API is ready
+- [x] Add `GET /health` probe to the `api` service in `docker-compose.local-test.yml` and `docker-compose.release-test.yml`, then change `bot`'s `depends_on` from a plain service name to `api: condition: service_healthy` so the bot does not start before the API is ready
 
 ### 4.2 DI Wiring & Health Endpoint
 
@@ -224,24 +224,24 @@
 - [x] `Bot/Program.cs` — registers `ITelegramBotClient`, typed `HttpClient<IApiClient, HttpApiClient>` with resilience retry pipeline (exponential back-off, jitter), `RegexMessageParser`, `UpdateHandler`, and `Worker`
 - [x] `appsettings.json` for both projects — non-secret defaults committed; all secret fields left empty (`""`)
 - [x] `appsettings.Development.json` for both projects — local overrides committed with safe dev defaults
-- [ ] Add `GET /health` endpoint to `Api/Program.cs`:
+- [x] Add `GET /health` endpoint to `Api/Program.cs`:
   - Register `builder.Services.AddHealthChecks()` in the service registration block
   - Map `app.MapHealthChecks("/health")` (no authentication required so the Docker healthcheck `curl` call succeeds)
 
 ### 4.3 Structured Logging Enrichment
 
-- [ ] In `UpdateHandler.Handle`, open a log-context scope at the top of every update using `LogContext.PushProperty` to attach `TelegramUserId` and `ChatId` — this ensures every log line written anywhere in the call chain is enriched automatically
-- [ ] In the purchase creation and deletion API flows, push `BudgetId` to the log context so infrastructure-level log lines are correlated to the budget
-- [ ] Verify both services emit JSON-formatted log lines to stdout in all environments — controlled by the `Serilog.Formatting.Json.JsonFormatter` already configured in each `appsettings.json`; validate with `docker compose logs api | head -5 | python3 -m json.tool`
+- [x] In `UpdateHandler.Handle`, open a log-context scope at the top of every update using `LogContext.PushProperty` to attach `TelegramUserId` and `ChatId` — this ensures every log line written anywhere in the call chain is enriched automatically
+- [x] In the purchase creation and deletion API flows, push `BudgetId` to the log context so infrastructure-level log lines are correlated to the budget
+- [x] Verify both services emit JSON-formatted log lines to stdout in all environments — controlled by the `Serilog.Formatting.Json.JsonFormatter` already configured in each `appsettings.json`; validate with `docker compose logs api | head -5 | python3 -m json.tool`
 
 ### 4.4 End-to-End Local Validation
 
-- [ ] Run `bash scripts/run-local.sh` — confirm all three containers start cleanly, postgres passes its healthcheck, api applies migrations, and bot logs "Bot polling started."
-- [ ] Smoke test — **Scenario 1**: send `"500 groceries"` in a private Telegram chat → bot replies `"✅ 500 — groceries (Food)"`
-- [ ] Smoke test — **Scenario 2**: reply to any purchase message with `/delete` → bot replies `"🗑 Purchase deleted"`
-- [ ] Smoke test — `/start` command works in both private and group chats
-- [ ] Verify Swagger UI is accessible at `http://localhost:5050/swagger` and all endpoints return expected responses
-- [ ] Verify database rows after each smoke test:
+- [x] Run `bash scripts/run-local.sh` — confirm all three containers start cleanly, postgres passes its healthcheck, api applies migrations, and bot logs "Bot polling started."
+- [x] Smoke test — **Scenario 1**: send `"500 groceries"` in a private Telegram chat → bot replies `"✅ 500 — groceries (Food)"`
+- [x] Smoke test — **Scenario 2**: reply to any purchase message with `/delete` → bot replies `"🗑 Purchase deleted"`
+- [x] Smoke test — `/start` command works in both private and group chats
+- [x] Verify Swagger UI is accessible at `http://localhost:5050/swagger` and all endpoints return expected responses
+- [x] Verify database rows after each smoke test:
   ```bash
   docker compose -f docker-compose.local-test.yml exec postgres \
     psql -U app -d mymoneytrackingbot -c "SELECT * FROM purchases;"

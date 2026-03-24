@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Optional;
@@ -51,7 +52,8 @@ public sealed class PurchaseServiceTests
             purchaseRepository: this.purchaseRepository,
             categoryRepository: this.categoryRepository,
             categorizationService: this.categorizationService,
-            unitOfWork: this.unitOfWork);
+            unitOfWork: this.unitOfWork,
+            logger: NullLogger<PurchaseService>.Instance);
 
         this.userRepository
             .GetByTelegramUserId(

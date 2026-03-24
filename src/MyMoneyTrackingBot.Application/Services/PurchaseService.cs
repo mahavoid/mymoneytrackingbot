@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Optional;
 using MyMoneyTrackingBot.Application.Abstractions;
 using MyMoneyTrackingBot.Application.DTOs;
@@ -17,6 +18,7 @@ internal sealed class PurchaseService : IPurchaseService
     private readonly ICategoryRepository categoryRepository;
     private readonly IPurchaseCategorizationService categorizationService;
     private readonly IUnitOfWork unitOfWork;
+    private readonly ILogger<PurchaseService> logger;
 
     public PurchaseService(
         IUserRepository userRepository,
@@ -25,7 +27,8 @@ internal sealed class PurchaseService : IPurchaseService
         IPurchaseRepository purchaseRepository,
         ICategoryRepository categoryRepository,
         IPurchaseCategorizationService categorizationService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        ILogger<PurchaseService> logger)
     {
         this.userRepository = userRepository;
         this.chatRepository = chatRepository;
@@ -34,6 +37,7 @@ internal sealed class PurchaseService : IPurchaseService
         this.categoryRepository = categoryRepository;
         this.categorizationService = categorizationService;
         this.unitOfWork = unitOfWork;
+        this.logger = logger;
     }
 
     public async Task<PurchaseDto> RecordPurchase(
@@ -71,6 +75,9 @@ internal sealed class PurchaseService : IPurchaseService
                 isGroup: isGroup,
                 telegramChatId: telegramChatId,
                 ct: ct);
+
+            using var budgetScope = this.logger.BeginScope(
+                new Dictionary<string, object?> { ["BudgetId"] = budget.Id });
 
             var category = await this.categorizationService.CategorizePurchase(
                 label: label,
@@ -145,6 +152,10 @@ internal sealed class PurchaseService : IPurchaseService
                     telegramMessageId: referencedMessageId);
 
             var budgetId = purchases[0].BudgetId;
+
+            using var budgetScope = this.logger.BeginScope(
+                new Dictionary<string, object?> { ["BudgetId"] = budgetId });
+
             var isMember = await this.budgetRepository.IsMember(
                 budgetId: budgetId,
                 userId: userId,
