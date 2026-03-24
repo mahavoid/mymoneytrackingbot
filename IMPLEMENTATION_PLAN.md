@@ -180,7 +180,7 @@
 - [x] Use **Testcontainers** (`Testcontainers.PostgreSql`) to spin up a real PostgreSQL container per test class
 - [x] Run migrations before each test class (`DatabaseMigrator`)
 - [x] Integration tests for each repository (CRUD round-trips)
-- [ ] Integration tests for `KeywordCategorizationService` (known label → expected category)
+- [x] Integration tests for `KeywordCategorizationService` (known label → expected category)
 - [ ] Add infrastructure test run as a separate job in the CI workflow (requires Docker)
 
 ### 3.5 HTTP Client (`MyMoneyTrackingBot.Bot`)
