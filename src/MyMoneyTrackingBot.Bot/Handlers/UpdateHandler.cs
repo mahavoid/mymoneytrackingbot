@@ -1,6 +1,7 @@
 using MyMoneyTrackingBot.Bot.ApiClient;
 using MyMoneyTrackingBot.Bot.ApiClient.Models;
 using MyMoneyTrackingBot.Bot.MessageParsing;
+using Serilog.Context;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
@@ -38,6 +39,9 @@ public sealed class UpdateHandler
 
         if (message.From is not { } from)
             return;
+
+        using var telegramUserIdProp = LogContext.PushProperty("TelegramUserId", from.Id);
+        using var chatIdProp = LogContext.PushProperty("ChatId", message.Chat.Id);
 
         var isPrivate = message.Chat.Type == ChatType.Private;
 

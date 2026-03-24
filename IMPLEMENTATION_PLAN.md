@@ -230,8 +230,8 @@
 
 ### 4.3 Structured Logging Enrichment
 
-- [ ] In `UpdateHandler.Handle`, open a log-context scope at the top of every update using `LogContext.PushProperty` to attach `TelegramUserId` and `ChatId` — this ensures every log line written anywhere in the call chain is enriched automatically
-- [ ] In the purchase creation and deletion API flows, push `BudgetId` to the log context so infrastructure-level log lines are correlated to the budget
+- [x] In `UpdateHandler.Handle`, open a log-context scope at the top of every update using `LogContext.PushProperty` to attach `TelegramUserId` and `ChatId` — this ensures every log line written anywhere in the call chain is enriched automatically
+- [x] In the purchase creation and deletion API flows, push `BudgetId` to the log context so infrastructure-level log lines are correlated to the budget
 - [ ] Verify both services emit JSON-formatted log lines to stdout in all environments — controlled by the `Serilog.Formatting.Json.JsonFormatter` already configured in each `appsettings.json`; validate with `docker compose logs api | head -5 | python3 -m json.tool`
 
 ### 4.4 End-to-End Local Validation
