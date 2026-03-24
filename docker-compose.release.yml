@@ -1,0 +1,62 @@
+# Production deployment — pulls published images from GHCR.
+# All secrets must be supplied via a .env file or environment variables.
+# No default values are provided for secrets; the stack will refuse to start if they are missing.
+#
+# Usage (managed by CI/CD — see .github/workflows/ci.yml, deploy job):
+#   docker compose -f docker-compose.release.yml --env-file .env pull
+#   docker compose -f docker-compose.release.yml --env-file .env up -d --remove-orphans
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mymoneytrackingbot
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d mymoneytrackingbot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    image: ghcr.io/mahavoid/mymoneytrackingbot-api:${IMAGE_TAG:-release_latest}
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: "http://+:5000"
+      Api__ApiKey: "${API_KEY}"
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mymoneytrackingbot;Username=app;Password=${POSTGRES_PASSWORD}"
+      Database__MigrateOnStartup: "true"
+    volumes:
+      - ./logs/api:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:5000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  bot:
+    image: ghcr.io/mahavoid/mymoneytrackingbot-bot:${IMAGE_TAG:-release_latest}
+    restart: unless-stopped
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      Bot__Token: "${BOT_TOKEN}"
+      ApiClient__BaseUrl: "http://api:5000/"
+      ApiClient__ApiKey: "${API_KEY}"
+    volumes:
+      - ./logs/bot:/app/logs
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

@@ -193,35 +193,152 @@
 
 ## Phase 4 — Connecting Parts Together (MVP)
 
-**Goal:** wire everything up into a single running system and validate the two core scenarios end-to-end.
+**Goal:** wire everything up into a single running system, validate the two core scenarios end-to-end locally, and deploy the MVP to a remote Linux server where the Telegram bot is live.
+
+---
+
+### Compose file layout
+
+| File | Purpose |
+|---|---|
+| `docker-compose.local-test.yml` | Full local stack — builds `api` and `bot` images from source. Run via `scripts/run-local.sh`. |
+| `docker-compose.release-test.yml` | Release smoke-test — pulls pre-built images from GHCR for local verification before promoting. Run via `scripts/run-release.sh`. |
+| `docker-compose.release.yml` | **Production** — pulls pre-built images from GHCR, `ASPNETCORE_ENVIRONMENT=Production`, no exposed ports, api healthcheck gates bot startup. Used exclusively by the CI/CD deploy job. |
+
+---
 
 ### 4.1 Docker Compose — Full Stack
 
-- [ ] Add `api` service to `docker-compose.yml` (image built from `src/MyMoneyTrackingBot.Api/Dockerfile`)
-- [ ] Add `bot` service (image built from `src/MyMoneyTrackingBot.Bot/Dockerfile`)
-- [ ] Add `Dockerfile` for each service using .NET multi-stage builds
-- [ ] Inject secrets via environment variables (`BOT_TOKEN`, `API_KEY`, `ConnectionStrings__Postgres`)
-- [ ] Health-check on `api` so `bot` waits for it before starting
+- [x] `src/MyMoneyTrackingBot.Api/Dockerfile` — multi-stage .NET 10 build; `dotnet/aspnet:10.0` runtime image
+- [x] `src/MyMoneyTrackingBot.Bot/Dockerfile` — same pattern; standalone (no domain/infrastructure layer references)
+- [x] `docker-compose.local-test.yml` — full stack (`postgres` + `api` + `bot`), correct postgres `healthcheck`, env-var injection, `logs/` volume mounts, `api` depends on `postgres` with `condition: service_healthy`
+- [x] `docker-compose.release-test.yml` — full stack using `ghcr.io/mahavoid/mymoneytrackingbot-{api,bot}:${IMAGE_TAG:-release_latest}`
+- [x] `scripts/run-local.sh` — interactive prompt for `BOT_TOKEN`, `API_KEY`, `POSTGRES_PASSWORD`; validates token format; invokes `docker-compose.local-test.yml --build`
+- [x] `scripts/run-release.sh` — same for release images; prompts for `IMAGE_TAG`
+- [x] Secrets injected exclusively via environment variables — no secrets committed to source control
+- [ ] Add `GET /health` probe to the `api` service in `docker-compose.local-test.yml` and `docker-compose.release-test.yml`, then change `bot`'s `depends_on` from a plain service name to `api: condition: service_healthy` so the bot does not start before the API is ready
 
-### 4.2 DI Wiring & Configuration
+### 4.2 DI Wiring & Health Endpoint
 
-- [ ] `Api/Program.cs` — call `AddApplication()`, `AddInfrastructure()`, `AddApiAuthentication()`, run `DatabaseMigrator` at startup
-- [ ] `Bot/Program.cs` — call `AddBotServices()`, register `HttpApiClient`, configure polling vs webhook via `BotOptions.UseWebhook`
-- [ ] `appsettings.json` templates for both projects with placeholders; `appsettings.Development.json` with safe defaults
+- [x] `Api/Program.cs` — calls `AddApplication()`, `AddInfrastructure()`, `AddApiAuthentication()`, runs `DatabaseMigrator` at startup; Serilog, Swagger, `GlobalExceptionHandler`, `FluentValidation`, and problem details are all registered
+- [x] `Bot/Program.cs` — registers `ITelegramBotClient`, typed `HttpClient<IApiClient, HttpApiClient>` with resilience retry pipeline (exponential back-off, jitter), `RegexMessageParser`, `UpdateHandler`, and `Worker`
+- [x] `appsettings.json` for both projects — non-secret defaults committed; all secret fields left empty (`""`)
+- [x] `appsettings.Development.json` for both projects — local overrides committed with safe dev defaults
+- [ ] Add `GET /health` endpoint to `Api/Program.cs`:
+  - Register `builder.Services.AddHealthChecks()` in the service registration block
+  - Map `app.MapHealthChecks("/health")` (no authentication required so the Docker healthcheck `curl` call succeeds)
 
-### 4.3 End-to-End Validation
+### 4.3 Structured Logging Enrichment
 
-- [ ] Manual smoke test — **Scenario 1**: send `"500 groceries"` in a private Telegram chat → bot replies `"✅ 500 — groceries (Food)"`
-- [ ] Manual smoke test — **Scenario 2**: send any amount message, reply to it with `/delete` → bot replies `"🗑 Purchase deleted"`
-- [ ] Manual smoke test — `/start` command works in both private and group chats
-- [ ] Verify Swagger UI is accessible and all endpoints return expected responses via Swagger or `curl`
-- [ ] Verify database rows after each smoke test (connect directly to Postgres via `docker compose exec`)
+- [ ] In `UpdateHandler.Handle`, open a log-context scope at the top of every update using `LogContext.PushProperty` to attach `TelegramUserId` and `ChatId` — this ensures every log line written anywhere in the call chain is enriched automatically
+- [ ] In the purchase creation and deletion API flows, push `BudgetId` to the log context so infrastructure-level log lines are correlated to the budget
+- [ ] Verify both services emit JSON-formatted log lines to stdout in all environments — controlled by the `Serilog.Formatting.Json.JsonFormatter` already configured in each `appsettings.json`; validate with `docker compose logs api | head -5 | python3 -m json.tool`
 
-### 4.4 Logging & Observability
+### 4.4 End-to-End Local Validation
 
-- [ ] Confirm Serilog enriches every log line with `TelegramUserId`, `ChatId`, `BudgetId` where applicable
-- [ ] Confirm structured JSON logs are emitted to stdout (both services)
-- [ ] Add a `GET /health` endpoint to the API (ASP.NET Core health checks)
+- [ ] Run `bash scripts/run-local.sh` — confirm all three containers start cleanly, postgres passes its healthcheck, api applies migrations, and bot logs "Bot polling started."
+- [ ] Smoke test — **Scenario 1**: send `"500 groceries"` in a private Telegram chat → bot replies `"✅ 500 — groceries (Food)"`
+- [ ] Smoke test — **Scenario 2**: reply to any purchase message with `/delete` → bot replies `"🗑 Purchase deleted"`
+- [ ] Smoke test — `/start` command works in both private and group chats
+- [ ] Verify Swagger UI is accessible at `http://localhost:5050/swagger` and all endpoints return expected responses
+- [ ] Verify database rows after each smoke test:
+  ```bash
+  docker compose -f docker-compose.local-test.yml exec postgres \
+    psql -U app -d mymoneytrackingbot -c "SELECT * FROM purchases;"
+  ```
+
+### 4.5 Remote Server Deployment
+
+**Deployment flow:** GitHub Actions builds and pushes Docker images to GHCR, then SSHes into the remote server, copies `docker-compose.release.yml`, writes runtime secrets to a `.env` file on the server, pulls the new images, and restarts the stack — all in a single automated pipeline. No manual server login is required after the one-time setup.
+
+---
+
+**GitHub repository secrets (Settings → Secrets and variables → Actions):**
+
+| Secret | Description |
+|---|---|
+| `DEPLOY_HOST` | Server IP address or hostname |
+| `DEPLOY_USER` | SSH login user on the server (e.g. `ubuntu`) |
+| `DEPLOY_SSH_KEY` | Contents of the private SSH key (PEM, entire file including header/footer) |
+| `BOT_TOKEN` | Telegram bot token from @BotFather |
+| `API_KEY` | Pre-shared API key used between Bot and API |
+| `POSTGRES_PASSWORD` | PostgreSQL password |
+
+**Add the `deploy` job to `.github/workflows/ci.yml`:**
+
+- [ ] Add a `deploy` job that runs after `build-and-push` completes **and only when `build_mode=release`**:
+  ```yaml
+  deploy:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_mode == 'release' }}
+    environment: production
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Copy compose file to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          source: docker-compose.release.yml
+          target: /opt/mymoneytrackingbot/
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            set -euo pipefail
+
+            cd /opt/mymoneytrackingbot
+
+            # Write secrets to .env (overwrite on every deploy)
+            cat > .env <<EOF
+            BOT_TOKEN=${{ secrets.BOT_TOKEN }}
+            API_KEY=${{ secrets.API_KEY }}
+            POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
+            IMAGE_TAG=release_latest
+            EOF
+            chmod 600 .env
+
+            # Log in to GHCR using the workflow's GITHUB_TOKEN passed as a secret
+            echo "${{ secrets.GITHUB_TOKEN }}" \
+              | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+            # Pull new images and restart the stack
+            docker compose -f docker-compose.release.yml --env-file .env pull
+            docker compose -f docker-compose.release.yml --env-file .env \
+              up -d --remove-orphans
+
+            # Quick sanity check — all three containers must be running
+            docker compose -f docker-compose.release.yml ps --format json \
+              | python3 -c "
+            import sys, json
+            services = [json.loads(l) for l in sys.stdin]
+            not_running = [s['Name'] for s in services if s.get('State') != 'running']
+            if not_running:
+                print('NOT running:', not_running); sys.exit(1)
+            print('All services running:', [s['Name'] for s in services])
+            "
+  ```
+  > **Note:** Add `GITHUB_TOKEN` to the `deploy` job's secret mappings or use a PAT with `read:packages` scope stored as `GHCR_TOKEN` if the default token is insufficient for GHCR pulls from a private package.
+
+**Trigger a release deploy:**
+
+- [ ] From the GitHub repository: **Actions → CI → Run workflow**, choose branch `main`, set `build_mode=release` → the pipeline runs tests, builds and pushes images, then SSHes into the server and deploys automatically
+- [ ] Monitor progress in the **Actions** tab; the `deploy` job log shows the SSH session output including the container state check at the end
+
+**Verify after deploy:**
+
+- [ ] Run the three smoke tests against the production bot token
+- [ ] Check logs on the server if needed: `ssh user@server "docker compose -f /opt/mymoneytrackingbot/docker-compose.release.yml logs --tail=50"`
 
 ---
 
