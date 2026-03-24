@@ -31,6 +31,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
         stored.OwnerId.Should().Be(user.Id);
         stored.Currency.Should().Be("USD");
         stored.CreatedAt.Should().BeAfter(DateTimeOffset.UtcNow.AddMinutes(-1));
+        stored.CreatedAt.Offset.Should().Be(TimeSpan.Zero);
     }
 
     [Fact]

@@ -44,6 +44,7 @@ public sealed class DapperPurchaseRepositoryTests(PostgreSqlContainerFixture fix
         stored.Comment.ValueOr(string.Empty).Should().Be("weekly shop");
         stored.TelegramMessageId.Should().Be(purchase.TelegramMessageId);
         stored.CreatedAt.Should().BeAfter(DateTimeOffset.UtcNow.AddMinutes(-1));
+        stored.CreatedAt.Offset.Should().Be(TimeSpan.Zero);
     }
 
     [Fact]

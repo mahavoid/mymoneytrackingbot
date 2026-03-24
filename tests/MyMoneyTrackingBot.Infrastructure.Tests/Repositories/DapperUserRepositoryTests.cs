@@ -33,6 +33,7 @@ public sealed class DapperUserRepositoryTests(PostgreSqlContainerFixture fixture
         user.PersonalChatId.HasValue.Should().BeTrue();
         user.PersonalChatId.ValueOr(0L).Should().Be(101L);
         user.CreatedAt.Should().BeAfter(DateTimeOffset.UtcNow.AddMinutes(-1));
+        user.CreatedAt.Offset.Should().Be(TimeSpan.Zero);
     }
 
     [Fact]
