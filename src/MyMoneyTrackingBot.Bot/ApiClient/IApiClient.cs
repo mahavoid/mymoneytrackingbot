@@ -36,4 +36,9 @@ public interface IApiClient
         Guid budgetId,
         AddBudgetMemberRequest request,
         CancellationToken ct = default);
+
+    Task SetActiveBudget(
+        long telegramChatId,
+        SetActiveBudgetRequest request,
+        CancellationToken ct = default);
 }
