@@ -181,7 +181,7 @@
 - [x] Run migrations before each test class (`DatabaseMigrator`)
 - [x] Integration tests for each repository (CRUD round-trips)
 - [x] Integration tests for `KeywordCategorizationService` (known label → expected category)
-- [ ] Add infrastructure test run as a separate job in the CI workflow (requires Docker)
+- [x] Add infrastructure test run as a separate job in the CI workflow (requires Docker)
 
 ### 3.5 HTTP Client (`MyMoneyTrackingBot.Bot`)
 

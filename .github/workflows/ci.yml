@@ -8,7 +8,7 @@ on:
 
 jobs:
   test:
-    name: Build & Test
+    name: Build & Test (Non-Infrastructure)
     runs-on: ubuntu-latest
 
     steps:
@@ -26,16 +26,34 @@ jobs:
       - name: Build
         run: dotnet build --no-restore --configuration Release
 
-      - name: Test with coverage
-        run: >
-          dotnet test
-          --no-build
-          --configuration Release
-          --collect:"XPlat Code Coverage"
-          --logger trx
-          --results-directory ./coverage
-          --
-          DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+      - name: Test with coverage (non-infrastructure projects)
+        run: |
+          dotnet test tests/MyMoneyTrackingBot.Domain.Tests/MyMoneyTrackingBot.Domain.Tests.csproj \
+            --no-build \
+            --configuration Release \
+            --collect:"XPlat Code Coverage" \
+            --logger trx \
+            --results-directory ./coverage \
+            -- \
+            DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+
+          dotnet test tests/MyMoneyTrackingBot.Application.Tests/MyMoneyTrackingBot.Application.Tests.csproj \
+            --no-build \
+            --configuration Release \
+            --collect:"XPlat Code Coverage" \
+            --logger trx \
+            --results-directory ./coverage \
+            -- \
+            DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+
+          dotnet test tests/MyMoneyTrackingBot.Bot.Tests/MyMoneyTrackingBot.Bot.Tests.csproj \
+            --no-build \
+            --configuration Release \
+            --collect:"XPlat Code Coverage" \
+            --logger trx \
+            --results-directory ./coverage \
+            -- \
+            DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
 
       - name: Upload test results
         uses: actions/upload-artifact@v4
@@ -45,17 +63,92 @@ jobs:
           path: coverage/**/*.trx
           retention-days: 30
 
-      - name: Generate coverage report
+      - name: Upload non-infrastructure coverage raw data
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: noninfra-coverage-raw
+          path: coverage/**/coverage.cobertura.xml
+          retention-days: 30
+
+  infrastructure-tests:
+    name: Infrastructure Integration Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      - name: Run infrastructure tests
+        run: >
+          dotnet test tests/MyMoneyTrackingBot.Infrastructure.Tests/MyMoneyTrackingBot.Infrastructure.Tests.csproj
+          --no-build
+          --configuration Release
+          --collect:"XPlat Code Coverage"
+          --logger trx
+          --results-directory ./coverage-infra
+          --
+          DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+
+      - name: Upload infrastructure test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: infrastructure-test-results
+          path: coverage-infra/**/*.trx
+          retention-days: 30
+
+      - name: Upload infrastructure coverage raw data
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: infra-coverage-raw
+          path: coverage-infra/**/coverage.cobertura.xml
+          retention-days: 30
+
+  coverage:
+    name: Total Coverage Report
+    runs-on: ubuntu-latest
+    needs:
+      - test
+      - infrastructure-tests
+    if: ${{ needs.test.result == 'success' && needs.infrastructure-tests.result == 'success' }}
+
+    steps:
+      - name: Download non-infrastructure coverage raw data
+        uses: actions/download-artifact@v4
+        with:
+          name: noninfra-coverage-raw
+          path: coverage/noninfra
+
+      - name: Download infrastructure coverage raw data
+        uses: actions/download-artifact@v4
+        with:
+          name: infra-coverage-raw
+          path: coverage/infra
+
+      - name: Generate total coverage report
         uses: danielpalme/ReportGenerator-GitHub-Action@5
         with:
           reports: coverage/**/coverage.cobertura.xml
           targetdir: coverage/report
           reporttypes: MarkdownSummaryGithub;Html
 
-      - name: Write coverage summary to job summary
+      - name: Write total coverage summary to job summary
         run: cat coverage/report/SummaryGithub.md >> $GITHUB_STEP_SUMMARY
 
-      - name: Upload coverage report
+      - name: Upload total coverage report
         uses: actions/upload-artifact@v4
         with:
           name: coverage-report
