@@ -172,7 +172,7 @@ jobs:
   build-and-push:
     name: Build & Push Docker Images
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     needs:
       - test
       - infrastructure-tests
@@ -201,8 +201,8 @@ jobs:
           current_date="$(date -u +%Y%m%d)"
           mode="${{ inputs.build_mode }}"
 
-          if [[ "$mode" == "release" && "${{ github.ref_name }}" != "master" ]]; then
-            echo "Release mode is allowed only from master. Current ref: ${{ github.ref_name }}"
+          if [[ "$mode" == "release" && "${{ github.ref_name }}" != "main" ]]; then
+            echo "Release mode is allowed only from main. Current ref: ${{ github.ref_name }}"
             exit 1
           fi
 
