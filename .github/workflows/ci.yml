@@ -5,6 +5,19 @@ on:
     branches: ["main"]
   pull_request:
     branches: ["main"]
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: "Build mode: dev (any branch) or release (master only)"
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - release
+
+env:
+  REGISTRY: ghcr.io
 
 jobs:
   test:
@@ -143,6 +156,7 @@ jobs:
         with:
           reports: coverage/**/coverage.cobertura.xml
           targetdir: coverage/report
+          assemblyfilters: +*;-MyMoneyTrackingBot.Infrastructure.Stubs
           reporttypes: MarkdownSummaryGithub;Html
 
       - name: Write total coverage summary to job summary
@@ -154,3 +168,75 @@ jobs:
           name: coverage-report
           path: coverage/report
           retention-days: 30
+
+  build-and-push:
+    name: Build & Push Docker Images
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    needs:
+      - test
+      - infrastructure-tests
+    permissions:
+      contents: read
+      packages: write
+
+    strategy:
+      matrix:
+        include:
+          - service: api
+            dockerfile: src/MyMoneyTrackingBot.Api/Dockerfile
+            image: mymoneytrackingbot-api
+          - service: bot
+            dockerfile: src/MyMoneyTrackingBot.Bot/Dockerfile
+            image: mymoneytrackingbot-bot
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve image tags
+        id: tags
+        shell: bash
+        run: |
+          current_date="$(date -u +%Y%m%d)"
+          mode="${{ inputs.build_mode }}"
+
+          if [[ "$mode" == "release" && "${{ github.ref_name }}" != "master" ]]; then
+            echo "Release mode is allowed only from master. Current ref: ${{ github.ref_name }}"
+            exit 1
+          fi
+
+          if [[ "$mode" == "dev" ]]; then
+            echo "tags_input<<EOF" >> "$GITHUB_OUTPUT"
+            echo "type=raw,value=dev_${current_date}" >> "$GITHUB_OUTPUT"
+            echo "type=raw,value=dev_latest" >> "$GITHUB_OUTPUT"
+            echo "EOF" >> "$GITHUB_OUTPUT"
+          else
+            echo "tags_input<<EOF" >> "$GITHUB_OUTPUT"
+            echo "type=raw,value=release_${current_date}" >> "$GITHUB_OUTPUT"
+            echo "type=raw,value=release_latest" >> "$GITHUB_OUTPUT"
+            echo "EOF" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image }}
+          tags: ${{ steps.tags.outputs.tags_input }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
