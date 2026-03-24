@@ -34,6 +34,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MyMoneyTrackingBot.Bot.Test
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MyMoneyTrackingBot.Infrastructure.Stubs", "src\MyMoneyTrackingBot.Infrastructure.Stubs\MyMoneyTrackingBot.Infrastructure.Stubs.csproj", "{36B57781-01A8-4E02-AE08-03389D1E75F4}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MyMoneyTrackingBot.Infrastructure.Tests", "tests\MyMoneyTrackingBot.Infrastructure.Tests\MyMoneyTrackingBot.Infrastructure.Tests.csproj", "{B4427C2D-0CEA-4E73-BF2D-071011D9580E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -152,6 +154,18 @@ Global
 		{36B57781-01A8-4E02-AE08-03389D1E75F4}.Release|x64.Build.0 = Release|Any CPU
 		{36B57781-01A8-4E02-AE08-03389D1E75F4}.Release|x86.ActiveCfg = Release|Any CPU
 		{36B57781-01A8-4E02-AE08-03389D1E75F4}.Release|x86.Build.0 = Release|Any CPU
+		{B4427C2D-0CEA-4E73-BF2D-071011D9580E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4427C2D-0CEA-4E73-BF2D-071011D9580E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4427C2D-0CEA-4E73-BF2D-071011D9580E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{B4427C2D-0CEA-4E73-BF2D-071011D9580E}.Debug|x64.Build.0 = Debug|Any CPU
+		{B4427C2D-0CEA-4E73-BF2D-071011D9580E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{B4427C2D-0CEA-4E73-BF2D-071011D9580E}.Debug|x86.Build.0 = Debug|Any CPU
+		{B4427C2D-0CEA-4E73-BF2D-071011D9580E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4427C2D-0CEA-4E73-BF2D-071011D9580E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B4427C2D-0CEA-4E73-BF2D-071011D9580E}.Release|x64.ActiveCfg = Release|Any CPU
+		{B4427C2D-0CEA-4E73-BF2D-071011D9580E}.Release|x64.Build.0 = Release|Any CPU
+		{B4427C2D-0CEA-4E73-BF2D-071011D9580E}.Release|x86.ActiveCfg = Release|Any CPU
+		{B4427C2D-0CEA-4E73-BF2D-071011D9580E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -166,5 +180,6 @@ Global
 		{3E48932F-3FAD-47E9-A712-93536E310FD1} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{B1189801-3FEA-4BFD-B53D-D4E2645BEE30} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{36B57781-01A8-4E02-AE08-03389D1E75F4} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{B4427C2D-0CEA-4E73-BF2D-071011D9580E} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal
