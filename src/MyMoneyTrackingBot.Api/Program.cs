@@ -31,6 +31,7 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
@@ -58,5 +59,6 @@ app.MapUserEndpoints();
 app.MapPurchaseEndpoints();
 app.MapBudgetEndpoints();
 app.MapChatEndpoints();
+app.MapHealthChecks("/health");
 
 app.Run();

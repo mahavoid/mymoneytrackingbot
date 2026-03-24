@@ -42,6 +42,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:5000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   bot:
     image: ghcr.io/mahavoid/mymoneytrackingbot-bot:${IMAGE_TAG:-release_latest}
@@ -54,7 +60,8 @@ services:
     volumes:
       - ./logs/bot:/app/logs
     depends_on:
-      - api
+      api:
+        condition: service_healthy
 
 volumes:
   postgres_data:

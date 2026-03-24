@@ -216,7 +216,7 @@
 - [x] `scripts/run-local.sh` — interactive prompt for `BOT_TOKEN`, `API_KEY`, `POSTGRES_PASSWORD`; validates token format; invokes `docker-compose.local-test.yml --build`
 - [x] `scripts/run-release.sh` — same for release images; prompts for `IMAGE_TAG`
 - [x] Secrets injected exclusively via environment variables — no secrets committed to source control
-- [ ] Add `GET /health` probe to the `api` service in `docker-compose.local-test.yml` and `docker-compose.release-test.yml`, then change `bot`'s `depends_on` from a plain service name to `api: condition: service_healthy` so the bot does not start before the API is ready
+- [x] Add `GET /health` probe to the `api` service in `docker-compose.local-test.yml` and `docker-compose.release-test.yml`, then change `bot`'s `depends_on` from a plain service name to `api: condition: service_healthy` so the bot does not start before the API is ready
 
 ### 4.2 DI Wiring & Health Endpoint
 
@@ -224,7 +224,7 @@
 - [x] `Bot/Program.cs` — registers `ITelegramBotClient`, typed `HttpClient<IApiClient, HttpApiClient>` with resilience retry pipeline (exponential back-off, jitter), `RegexMessageParser`, `UpdateHandler`, and `Worker`
 - [x] `appsettings.json` for both projects — non-secret defaults committed; all secret fields left empty (`""`)
 - [x] `appsettings.Development.json` for both projects — local overrides committed with safe dev defaults
-- [ ] Add `GET /health` endpoint to `Api/Program.cs`:
+- [x] Add `GET /health` endpoint to `Api/Program.cs`:
   - Register `builder.Services.AddHealthChecks()` in the service registration block
   - Map `app.MapHealthChecks("/health")` (no authentication required so the Docker healthcheck `curl` call succeeds)
 
