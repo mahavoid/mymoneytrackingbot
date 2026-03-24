@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-read -rp "Image tag [latest]: " IMAGE_TAG
-IMAGE_TAG="${IMAGE_TAG:-latest}"
+read -rp "Image tag [release_latest]: " IMAGE_TAG
+IMAGE_TAG="${IMAGE_TAG:-release_latest}"
 
 read -rsp "Bot token: " BOT_TOKEN
 echo
