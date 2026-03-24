@@ -1,9 +1,11 @@
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using MyMoneyTrackingBot.Bot;
 using MyMoneyTrackingBot.Bot.ApiClient;
 using MyMoneyTrackingBot.Bot.Handlers;
 using MyMoneyTrackingBot.Bot.MessageParsing;
 using MyMoneyTrackingBot.Bot.Options;
+using Polly;
 using Serilog;
 using Telegram.Bot;
 
@@ -43,6 +45,26 @@ builder.Services.AddHttpClient<IApiClient, HttpApiClient>((sp, client) =>
     client.BaseAddress = new Uri(options.BaseUrl);
     client.DefaultRequestHeaders.Add("X-Api-Key", options.ApiKey);
     client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+}).AddResilienceHandler("retry", (pipelineBuilder, context) =>
+{
+    var options = context.ServiceProvider
+        .GetRequiredService<IOptions<ApiClientOptions>>()
+        .Value;
+
+    pipelineBuilder.AddRetry(new HttpRetryStrategyOptions
+    {
+        MaxRetryAttempts = options.RetryCount,
+        BackoffType = DelayBackoffType.Exponential,
+        Delay = TimeSpan.FromSeconds(options.RetryBaseDelaySeconds),
+        UseJitter = true,
+        ShouldHandle = static args => args.Outcome switch
+        {
+            { Exception: HttpRequestException } => PredicateResult.True(),
+            { Result: { } r } when (int)r.StatusCode >= 500 || (int)r.StatusCode == 429
+                => PredicateResult.True(),
+            _ => PredicateResult.False()
+        }
+    });
 });
 
 builder.Services.AddSingleton<RegexMessageParser>();

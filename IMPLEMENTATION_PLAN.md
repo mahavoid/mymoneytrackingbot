@@ -185,9 +185,9 @@
 
 ### 3.5 HTTP Client (`MyMoneyTrackingBot.Bot`)
 
-- [ ] `HttpApiClient` — concrete implementation of `IApiClient` using `HttpClient`; serialises requests, deserialises responses, maps HTTP error codes to typed exceptions
-- [ ] Retry policy on transient failures using `Microsoft.Extensions.Http.Resilience` (or Polly)
-- [ ] `ApiClientOptions` — base URL, API key, timeout
+- [x] `HttpApiClient` — concrete implementation of `IApiClient` using `HttpClient`; serialises requests, deserialises responses, maps HTTP error codes to typed exceptions
+- [x] Retry policy on transient failures using `Microsoft.Extensions.Http.Resilience` (or Polly)
+- [x] `ApiClientOptions` — base URL, API key, timeout
 
 ---
 

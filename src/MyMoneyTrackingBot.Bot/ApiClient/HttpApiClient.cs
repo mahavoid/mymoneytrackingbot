@@ -140,6 +140,29 @@ public sealed class HttpApiClient : IApiClient
             ct: ct);
     }
 
+    public async Task SetActiveBudget(
+        long telegramChatId,
+        SetActiveBudgetRequest request,
+        CancellationToken ct = default)
+    {
+        var httpRequest = new HttpRequestMessage(
+            HttpMethod.Put,
+            $"chats/{telegramChatId}/active-budget")
+        {
+            Content = JsonContent.Create(
+                inputValue: request,
+                options: JsonOptions)
+        };
+
+        var response = await this.httpClient.SendAsync(
+            request: httpRequest,
+            cancellationToken: ct);
+
+        await EnsureSuccess(
+            response: response,
+            ct: ct);
+    }
+
     private static async Task<T> ReadResponse<T>(
         HttpResponseMessage response,
         CancellationToken ct)
