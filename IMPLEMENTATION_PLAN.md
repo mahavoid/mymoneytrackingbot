@@ -266,7 +266,7 @@
 
 **Add the `deploy` job to `.github/workflows/ci.yml`:**
 
-- [ ] Add a `deploy` job that runs after `build-and-push` completes **and only when `build_mode=release`**:
+- [x] Add a `deploy` job that runs after `build-and-push` completes **and only when `build_mode=release`**:
   ```yaml
   deploy:
     name: Deploy to Production
