@@ -76,6 +76,11 @@ internal sealed class PurchaseService : IPurchaseService
                 telegramChatId: telegramChatId,
                 ct: ct);
 
+            await this.EnsureBudgetMember(
+                budgetId: budget.Id,
+                userId: user.Id,
+                ct: ct);
+
             using var budgetScope = this.logger.BeginScope(
                 new Dictionary<string, object?> { ["BudgetId"] = budget.Id });
 
@@ -124,18 +129,19 @@ internal sealed class PurchaseService : IPurchaseService
         long telegramChatId,
         long referencedMessageId,
         long requestingTelegramUserId,
+        bool isAdmin,
         CancellationToken ct = default)
     {
         await this.unitOfWork.Begin(ct);
 
         try
         {
-            var requestingUser = await this.userRepository.GetByTelegramUserId(
+            var requestingUserOption = await this.userRepository.GetByTelegramUserId(
                 telegramUserId: requestingTelegramUserId,
                 ct: ct);
 
-            var userId = requestingUser.Match(
-                some: u => u.Id,
+            var requestingUser = requestingUserOption.Match(
+                some: u => u,
                 none: () => throw new UserNotFoundException(requestingTelegramUserId));
 
             var reference = new MessageReference(
@@ -151,19 +157,14 @@ internal sealed class PurchaseService : IPurchaseService
                     telegramChatId: telegramChatId,
                     telegramMessageId: referencedMessageId);
 
-            var budgetId = purchases[0].BudgetId;
-
             using var budgetScope = this.logger.BeginScope(
-                new Dictionary<string, object?> { ["BudgetId"] = budgetId });
+                new Dictionary<string, object?> { ["BudgetId"] = purchases[0].BudgetId });
 
-            var isMember = await this.budgetRepository.IsMember(
-                budgetId: budgetId,
-                userId: userId,
-                ct: ct);
+            var isAuthor = purchases[0].UserId == requestingUser.Id;
 
-            if (!isMember)
+            if (!isAuthor && !isAdmin)
                 throw new ForbiddenException(
-                    $"User {requestingTelegramUserId} is not a member of budget {budgetId}.");
+                    $"User {requestingTelegramUserId} is not the author of these purchases and is not an admin.");
 
             var deletionCount = await this.purchaseRepository.DeleteByMessageReference(
                 reference: reference,
@@ -177,6 +178,28 @@ internal sealed class PurchaseService : IPurchaseService
         {
             await this.unitOfWork.Rollback(ct);
             throw;
+        }
+    }
+
+    private async Task EnsureBudgetMember(
+        Guid budgetId,
+        Guid userId,
+        CancellationToken ct)
+    {
+        var alreadyMember = await this.budgetRepository.IsMember(
+            budgetId: budgetId,
+            userId: userId,
+            ct: ct);
+
+        if (!alreadyMember)
+        {
+            var member = BudgetMember.CreateContributor(
+                budgetId: budgetId,
+                userId: userId);
+
+            await this.budgetRepository.AddMember(
+                member: member,
+                ct: ct);
         }
     }
 

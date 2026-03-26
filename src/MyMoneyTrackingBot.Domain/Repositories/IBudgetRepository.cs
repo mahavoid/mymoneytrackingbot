@@ -27,4 +27,8 @@ public interface IBudgetRepository
         Guid budgetId,
         Guid userId,
         CancellationToken ct = default);
+
+    Task<IReadOnlyList<Budget>> GetByUser(
+        Guid userId,
+        CancellationToken ct = default);
 }

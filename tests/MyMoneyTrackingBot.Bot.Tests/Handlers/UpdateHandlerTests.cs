@@ -499,7 +499,7 @@ public sealed class UpdateHandlerTests
             .Received(1)
             .SendRequest(
                 request: Arg.Is<SendMessageRequest>(
-                    r => r.Text.Contains("don't have permission")),
+                    r => r.Text.Contains("only delete your own")),
                 cancellationToken: Arg.Any<CancellationToken>());
     }
 
