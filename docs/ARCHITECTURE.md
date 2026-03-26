@@ -22,7 +22,8 @@ MyMoneyTrackingBot.sln
 │   ├── DATABASE_SCHEMA.md
 │   ├── BOT_COMMANDS.md
 │   ├── CONFIGURATION.md
-│   └── openapi.yaml
+│   ├── openapi.yaml
+│   └── ADR.md
 │
 ├── src/
 │   ├── MyMoneyTrackingBot.Domain/          # Entities, Value Objects, Domain Events, Repository interfaces
@@ -34,7 +35,8 @@ MyMoneyTrackingBot.sln
 ├── tests/
 │   ├── MyMoneyTrackingBot.Domain.Tests/
 │   ├── MyMoneyTrackingBot.Application.Tests/
-│   └── MyMoneyTrackingBot.Bot.Tests/
+│   ├── MyMoneyTrackingBot.Bot.Tests/
+│   └── MyMoneyTrackingBot.Infrastructure.Tests/
 │
 └── docker-compose.yml
 ```
