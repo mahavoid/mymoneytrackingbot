@@ -13,6 +13,8 @@ public sealed record PurchaseResponse(
     string Currency,
     string Label,
     string? Comment,
+    decimal? OriginalAmount,
+    string? OriginalCurrency,
     long TelegramMessageId,
     DateTimeOffset CreatedAt)
 {
@@ -28,6 +30,12 @@ public sealed record PurchaseResponse(
             Currency: dto.Currency,
             Label: dto.Label,
             Comment: dto.Comment.Match(
+                some: v => (string?)v,
+                none: () => null),
+            OriginalAmount: dto.OriginalAmount.Match(
+                some: v => (decimal?)v,
+                none: () => null),
+            OriginalCurrency: dto.OriginalCurrency.Match(
                 some: v => (string?)v,
                 none: () => null),
             TelegramMessageId: dto.TelegramMessageId,

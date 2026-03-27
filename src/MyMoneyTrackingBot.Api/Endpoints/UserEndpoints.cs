@@ -36,5 +36,26 @@ internal static class UserEndpoints
         .Produces<UserResponse>(StatusCodes.Status201Created)
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status401Unauthorized);
+
+        group.MapPut("/{telegramUserId}/default-currency", async (
+            long telegramUserId,
+            SetUserDefaultCurrencyRequest request,
+            IUserService userService,
+            CancellationToken ct) =>
+        {
+            await userService.SetDefaultCurrency(
+                telegramUserId: telegramUserId,
+                currency: request.Currency,
+                ct: ct);
+
+            return Results.NoContent();
+        })
+        .AddEndpointFilter<ValidationFilter<SetUserDefaultCurrencyRequest>>()
+        .WithName("SetUserDefaultCurrency")
+        .Produces(StatusCodes.Status204NoContent)
+        .ProducesValidationProblem()
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+        .ProducesProblem(StatusCodes.Status401Unauthorized);
     }
 }

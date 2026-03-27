@@ -106,11 +106,11 @@ Cross-rate formula: `amount × (rate[EUR→to] / rate[EUR→from])`. Special cas
 
 ## Phase 5 — API Layer
 
-- [ ] `RecordPurchaseRequest.cs` — add `string? Currency`
-- [ ] `SetUserDefaultCurrencyRequest.cs` (new) — `string Currency`
-- [ ] `PurchaseResponse.cs` — add `decimal? OriginalAmount`, `string? OriginalCurrency`; update `From(PurchaseDto)` factory
-- [ ] `UserEndpoints.cs` — add `PUT /users/{telegramUserId}/default-currency` → `IUserService.SetDefaultCurrency`; returns `204 NoContent`; `.ProducesProblem(404)` + `.ProducesProblem(422)`
-- [ ] `GlobalExceptionHandler.cs` — add `UnsupportedCurrencyException → 422 UnprocessableEntity`
+- [x] `RecordPurchaseRequest.cs` — add `string? Currency`
+- [x] `SetUserDefaultCurrencyRequest.cs` (new) — `string Currency`
+- [x] `PurchaseResponse.cs` — add `decimal? OriginalAmount`, `string? OriginalCurrency`; update `From(PurchaseDto)` factory
+- [x] `UserEndpoints.cs` — add `PUT /users/{telegramUserId}/default-currency` → `IUserService.SetDefaultCurrency`; returns `204 NoContent`; `.ProducesProblem(404)` + `.ProducesProblem(422)`
+- [x] `GlobalExceptionHandler.cs` — add `UnsupportedCurrencyException → 422 UnprocessableEntity`
 
 ---
 
