@@ -15,5 +15,7 @@ public sealed record PurchaseDto(
     string Currency,
     string Label,
     Option<string> Comment,
+    Option<decimal> OriginalAmount,
+    Option<string> OriginalCurrency,
     long TelegramMessageId,
     DateTimeOffset CreatedAt);

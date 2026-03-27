@@ -60,12 +60,12 @@ Cross-rate formula: `amount × (rate[EUR→to] / rate[EUR→from])`. Special cas
 
 ## Phase 3 — Application Layer
 
-- [ ] `ICurrencyConverter.cs` (new, in `Application/Abstractions/`) — `Task<decimal> Convert(decimal amount, string fromCurrency, string toCurrency, CancellationToken ct)`
-- [ ] `UnsupportedCurrencyException.cs` (new, in `Application/Exceptions/`) — thrown when a currency code cannot be resolved from the API
-- [ ] `UserDto.cs` — add `Option<string> DefaultCurrency`
-- [ ] `PurchaseDto.cs` — add `Option<decimal> OriginalAmount`, `Option<string> OriginalCurrency`
-- [ ] `UserService.cs` — add `SetDefaultCurrency(long telegramUserId, string currency, CancellationToken ct)` calling `IUserRepository.SetDefaultCurrency`; returns updated `UserDto`
-- [ ] `PurchaseService.cs` — inject `ICurrencyConverter`; add `Option<string> currency` parameter to `RecordPurchase`; implement resolution logic and conditional conversion; pass original fields through to `Purchase.Create` and returned `PurchaseDto`
+- [x] `ICurrencyConverter.cs` (new, in `Application/Abstractions/`) — `Task<decimal> Convert(decimal amount, string fromCurrency, string toCurrency, CancellationToken ct)`
+- [x] `UnsupportedCurrencyException.cs` (new, in `Application/Exceptions/`) — thrown when a currency code cannot be resolved from the API
+- [x] `UserDto.cs` — add `Option<string> DefaultCurrency`
+- [x] `PurchaseDto.cs` — add `Option<decimal> OriginalAmount`, `Option<string> OriginalCurrency`
+- [x] `UserService.cs` — add `SetDefaultCurrency(long telegramUserId, string currency, CancellationToken ct)` calling `IUserRepository.SetDefaultCurrency`; returns updated `UserDto`
+- [x] `PurchaseService.cs` — inject `ICurrencyConverter`; add `Option<string> currency` parameter to `RecordPurchase`; implement resolution logic and conditional conversion; pass original fields through to `Purchase.Create` and returned `PurchaseDto`
 
 ---
 

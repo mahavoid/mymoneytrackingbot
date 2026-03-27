@@ -10,4 +10,9 @@ public interface IUserService
         Option<string> telegramUsername,
         Option<long> personalChatId,
         CancellationToken ct = default);
+
+    Task<UserDto> SetDefaultCurrency(
+        long telegramUserId,
+        string currency,
+        CancellationToken ct = default);
 }

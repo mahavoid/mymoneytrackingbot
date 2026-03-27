@@ -31,6 +31,7 @@ internal static class PurchaseEndpoints
                 comment: request.Comment is not null
                     ? request.Comment.Some()
                     : Option.None<string>(),
+                currency: Option.None<string>(),
                 telegramMessageId: request.TelegramMessageId,
                 ct: ct);
 

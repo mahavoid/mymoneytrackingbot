@@ -20,6 +20,7 @@ public sealed class PurchaseServiceTests
     private readonly IPurchaseRepository purchaseRepository = Substitute.For<IPurchaseRepository>();
     private readonly ICategoryRepository categoryRepository = Substitute.For<ICategoryRepository>();
     private readonly IPurchaseCategorizationService categorizationService = Substitute.For<IPurchaseCategorizationService>();
+    private readonly ICurrencyConverter currencyConverter = Substitute.For<ICurrencyConverter>();
     private readonly IUnitOfWork unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly PurchaseService sut;
 
@@ -52,6 +53,7 @@ public sealed class PurchaseServiceTests
             purchaseRepository: this.purchaseRepository,
             categoryRepository: this.categoryRepository,
             categorizationService: this.categorizationService,
+            currencyConverter: this.currencyConverter,
             unitOfWork: this.unitOfWork,
             logger: NullLogger<PurchaseService>.Instance);
 
@@ -119,6 +121,7 @@ public sealed class PurchaseServiceTests
             amount: 500m,
             label: "groceries",
             comment: Option.None<string>(),
+            currency: Option.None<string>(),
             telegramMessageId: 42L);
 
         // Assert
@@ -143,6 +146,7 @@ public sealed class PurchaseServiceTests
             amount: 500m,
             label: "groceries",
             comment: Option.None<string>(),
+            currency: Option.None<string>(),
             telegramMessageId: 42L);
 
         // Assert
@@ -180,6 +184,7 @@ public sealed class PurchaseServiceTests
             amount: 500m,
             label: "groceries",
             comment: Option.None<string>(),
+            currency: Option.None<string>(),
             telegramMessageId: 42L);
 
         // Assert
@@ -218,6 +223,7 @@ public sealed class PurchaseServiceTests
             amount: 500m,
             label: "groceries",
             comment: Option.None<string>(),
+            currency: Option.None<string>(),
             telegramMessageId: 42L);
 
         // Assert
@@ -250,6 +256,7 @@ public sealed class PurchaseServiceTests
             amount: 500m,
             label: "groceries",
             comment: Option.None<string>(),
+            currency: Option.None<string>(),
             telegramMessageId: 42L);
 
         // Assert
@@ -278,6 +285,7 @@ public sealed class PurchaseServiceTests
             amount: 500m,
             label: "groceries",
             comment: Option.None<string>(),
+            currency: Option.None<string>(),
             telegramMessageId: 42L);
 
         // Assert
@@ -306,6 +314,7 @@ public sealed class PurchaseServiceTests
             amount: 500m,
             label: "groceries",
             comment: Option.None<string>(),
+            currency: Option.None<string>(),
             telegramMessageId: 42L);
 
         // Assert
@@ -331,6 +340,7 @@ public sealed class PurchaseServiceTests
             amount: 500m,
             label: "groceries",
             comment: Option.None<string>(),
+            currency: Option.None<string>(),
             telegramMessageId: 42L);
 
         // Assert
