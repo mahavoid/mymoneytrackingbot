@@ -59,6 +59,12 @@ public sealed class StubUserRepository(StubDataStore store) : IUserRepository
 
         return Task.FromResult(user);
     }
+
+    public Task SetDefaultCurrency(
+        long telegramUserId,
+        string currency,
+        CancellationToken ct = default) =>
+        throw new NotImplementedException("Implement in Phase 7.");
 }
 
 public sealed class StubChatRepository(StubDataStore store) : IChatRepository

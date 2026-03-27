@@ -62,6 +62,12 @@ internal sealed class DapperUserRepository : IUserRepository
         return MapToUser(row: row);
     }
 
+    public Task SetDefaultCurrency(
+        long telegramUserId,
+        string currency,
+        CancellationToken ct = default) =>
+        throw new NotImplementedException("Implement in Phase 4.");
+
     private static User MapToUser(UserRow row)
     {
         return User.Reconstitute(

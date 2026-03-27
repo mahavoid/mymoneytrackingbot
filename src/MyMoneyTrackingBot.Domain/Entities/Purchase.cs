@@ -12,6 +12,8 @@ public sealed class Purchase
     public decimal Amount { get; private set; }
     public string Label { get; private set; } = string.Empty;
     public Option<string> Comment { get; private set; }
+    public Option<decimal> OriginalAmount { get; private set; }
+    public Option<string> OriginalCurrency { get; private set; }
     public long TelegramMessageId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -25,7 +27,9 @@ public sealed class Purchase
         decimal amount,
         string label,
         Option<string> comment,
-        long telegramMessageId)
+        long telegramMessageId,
+        Option<decimal> originalAmount = default,
+        Option<string> originalCurrency = default)
     {
         if (budgetId == Guid.Empty)
             throw new ArgumentException(
@@ -71,6 +75,8 @@ public sealed class Purchase
             Amount = amount,
             Label = label.Trim(),
             Comment = normalizedComment,
+            OriginalAmount = originalAmount,
+            OriginalCurrency = originalCurrency,
             TelegramMessageId = telegramMessageId,
             CreatedAt = DateTimeOffset.UtcNow
         };
@@ -86,7 +92,9 @@ public sealed class Purchase
         string label,
         string? comment,
         long telegramMessageId,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt,
+        decimal? originalAmount = null,
+        string? originalCurrency = null)
     {
         return new Purchase
         {
@@ -99,6 +107,12 @@ public sealed class Purchase
             Label = label,
             Comment = comment is not null
                 ? comment.Some()
+                : Option.None<string>(),
+            OriginalAmount = originalAmount.HasValue
+                ? originalAmount.Value.Some()
+                : Option.None<decimal>(),
+            OriginalCurrency = originalCurrency is not null
+                ? originalCurrency.Some()
                 : Option.None<string>(),
             TelegramMessageId = telegramMessageId,
             CreatedAt = createdAt

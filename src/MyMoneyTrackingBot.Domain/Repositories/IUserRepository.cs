@@ -13,4 +13,9 @@ public interface IUserRepository
         Option<string> telegramUsername,
         Option<long> personalChatId,
         CancellationToken ct = default);
+
+    Task SetDefaultCurrency(
+        long telegramUserId,
+        string currency,
+        CancellationToken ct = default);
 }

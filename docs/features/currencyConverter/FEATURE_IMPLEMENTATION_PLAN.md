@@ -16,9 +16,9 @@ Cross-rate formula: `amount × (rate[EUR→to] / rate[EUR→from])`. Special cas
 
 ## Phase 1 — Database Migrations
 
-- [ ] `005_add_default_currency_to_users.sql` — `ALTER TABLE users ADD COLUMN default_currency CHAR(3) NULL`
-- [ ] `006_add_original_fields_to_purchases.sql` — add `original_amount NUMERIC(18,2) NULL`, `original_currency CHAR(3) NULL` to `purchases`
-- [ ] `007_create_exchange_rate_cache.sql`:
+- [x] `005_add_default_currency_to_users.sql` — `ALTER TABLE users ADD COLUMN default_currency CHAR(3) NULL`
+- [x] `006_add_original_fields_to_purchases.sql` — add `original_amount NUMERIC(18,2) NULL`, `original_currency CHAR(3) NULL` to `purchases`
+- [x] `007_create_exchange_rate_cache.sql`:
   ```sql
   CREATE TABLE exchange_rate_cache (
       base_currency   CHAR(3)        NOT NULL,
@@ -34,10 +34,10 @@ Cross-rate formula: `amount × (rate[EUR→to] / rate[EUR→from])`. Special cas
 
 ## Phase 2 — Domain Layer
 
-- [ ] `User.cs` — add `Option<string> DefaultCurrency { get; private set; }`; update `Create()`, `Reconstitute()`; add `SetDefaultCurrency(string currency)` method (validates 3-char uppercase)
-- [ ] `Purchase.cs` — add `Option<decimal> OriginalAmount` and `Option<string> OriginalCurrency`; update `Create()` and `Reconstitute()` with these parameters
-- [ ] `IUserRepository.cs` — add `Task SetDefaultCurrency(long telegramUserId, string currency, CancellationToken ct = default)`
-- [ ] `IExchangeRateCacheRepository.cs` (new):
+- [x] `User.cs` — add `Option<string> DefaultCurrency { get; private set; }`; update `Create()`, `Reconstitute()`; add `SetDefaultCurrency(string currency)` method (validates 3-char uppercase)
+- [x] `Purchase.cs` — add `Option<decimal> OriginalAmount` and `Option<string> OriginalCurrency`; update `Create()` and `Reconstitute()` with these parameters
+- [x] `IUserRepository.cs` — add `Task SetDefaultCurrency(long telegramUserId, string currency, CancellationToken ct = default)`
+- [x] `IExchangeRateCacheRepository.cs` (new):
   ```csharp
   public sealed record ExchangeRateCacheEntry(
       string BaseCurrency,
