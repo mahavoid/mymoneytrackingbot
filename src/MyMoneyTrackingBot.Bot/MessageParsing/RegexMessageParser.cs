@@ -35,6 +35,14 @@ public sealed partial class RegexMessageParser
         cultureName: "")]
     private static partial Regex ThousandsPattern();
 
+    // Currency prefix: optional 3-uppercase-letter token at the start of the label, e.g. "RUB groceries"
+    // Group 1 = currency code, Group 2 = remainder label (may be absent when only currency given)
+    [GeneratedRegex(
+        pattern: @"^([A-Z]{3})(?:\s+(.+))?$",
+        options: RegexOptions.None,
+        cultureName: "")]
+    private static partial Regex CurrencyPrefixPattern();
+
     public IReadOnlyList<ParsedPurchaseLine> Parse(string messageText)
     {
         var lines = messageText.Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -64,7 +72,7 @@ public sealed partial class RegexMessageParser
             return null;
 
         var amountToken = match.Groups[1].Value;
-        var label = match.Groups[2].Value.TrimEnd();
+        var rawLabel = match.Groups[2].Value.TrimEnd();
         var commentGroup = match.Groups[3];
         var comment = commentGroup.Success && !string.IsNullOrWhiteSpace(commentGroup.Value)
             ? commentGroup.Value.Trim()
@@ -75,9 +83,29 @@ public sealed partial class RegexMessageParser
         if (amount is null)
             return null;
 
+        var currencyMatch = CurrencyPrefixPattern().Match(rawLabel);
+        string? currency = null;
+        string label;
+
+        if (currencyMatch.Success)
+        {
+            var remainder = currencyMatch.Groups[2].Value.Trim();
+
+            if (string.IsNullOrEmpty(remainder))
+                return null; // currency token with no label
+
+            currency = currencyMatch.Groups[1].Value;
+            label = remainder;
+        }
+        else
+        {
+            label = rawLabel;
+        }
+
         return new ParsedPurchaseLine(
             Amount: amount.Value,
             Label: label,
+            Currency: currency,
             Comment: comment);
     }
 

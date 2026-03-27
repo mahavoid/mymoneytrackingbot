@@ -40,4 +40,9 @@ public interface IApiClient
     Task<IReadOnlyList<BudgetResponse>> GetUserBudgets(
         long telegramUserId,
         CancellationToken ct = default);
+
+    Task SetUserDefaultCurrency(
+        long telegramUserId,
+        SetUserDefaultCurrencyRequest request,
+        CancellationToken ct = default);
 }

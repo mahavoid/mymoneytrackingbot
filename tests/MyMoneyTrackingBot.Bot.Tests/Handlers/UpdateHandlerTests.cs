@@ -40,6 +40,8 @@ public sealed class UpdateHandlerTests
         Currency: "EUR",
         Label: "groceries",
         Comment: null,
+        OriginalAmount: null,
+        OriginalCurrency: null,
         TelegramMessageId: 42L,
         CreatedAt: DateTimeOffset.UtcNow);
 

@@ -116,11 +116,11 @@ Cross-rate formula: `amount × (rate[EUR→to] / rate[EUR→from])`. Special cas
 
 ## Phase 6 — Bot Layer
 
-- [ ] `ParsedPurchaseLine.cs` — add `Option<string> Currency`
-- [ ] `RegexMessageParser.cs` — after parsing the amount token, check if the next whitespace-delimited token matches `^[A-Z]{3}$`; if so, treat it as currency and the remainder as the label; otherwise the full post-amount text is the label
-- [ ] `UpdateHandler.PurchaseCommand.cs` — pass `currency` to `RecordPurchaseRequest`; update `BuildConfirmationLine` to show `✅ 500.00 RUB (5.50 EUR) — groceries (Food)[ · comment]` when original fields are present
-- [ ] `UpdateHandler.SetCurrencyCommand.cs` (new partial file) — `/setcurrency RUB` command; calls `PUT /users/{telegramUserId}/default-currency`; replies with success, usage error, or unsupported-currency error
-- [ ] `UpdateHandler.cs` — add `/setcurrency` branch in `Handle()` dispatch
+- [x] `ParsedPurchaseLine.cs` — add `Option<string> Currency`
+- [x] `RegexMessageParser.cs` — after parsing the amount token, check if the next whitespace-delimited token matches `^[A-Z]{3}$`; if so, treat it as currency and the remainder as the label; otherwise the full post-amount text is the label
+- [x] `UpdateHandler.PurchaseCommand.cs` — pass `currency` to `RecordPurchaseRequest`; update `BuildConfirmationLine` to show `✅ 500.00 RUB (5.50 EUR) — groceries (Food)[ · comment]` when original fields are present
+- [x] `UpdateHandler.SetCurrencyCommand.cs` (new partial file) — `/setcurrency RUB` command; calls `PUT /users/{telegramUserId}/default-currency`; replies with success, usage error, or unsupported-currency error
+- [x] `UpdateHandler.cs` — add `/setcurrency` branch in `Handle()` dispatch
 
 ---
 
