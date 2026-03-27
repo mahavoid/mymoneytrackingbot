@@ -150,5 +150,12 @@ Cross-rate formula: `amount × (rate[EUR→to] / rate[EUR→from])`. Special cas
 
 - [ ] `docs/DATABASE_SCHEMA.md` — add `default_currency` to users; `original_amount`/`original_currency` to purchases; `exchange_rate_cache` table; migrations 005–007
 - [ ] `docs/BOT_COMMANDS.md` — add `/setcurrency`; update purchase message format and confirmation reply examples
+- [ ] `docs/CONFIGURATION.md` — add `ExchangeRateApi` section with `ApiKey` description
 - [ ] `docs/openapi.yaml` — add `currency` to record purchase request; `originalAmount`/`originalCurrency` to `PurchaseDto`; `defaultCurrency` to `UserDto`; `PUT /users/{telegramUserId}/default-currency`
 - [ ] `docs/ADR.md` — document: currency resolution order; EUR-based on-demand rate cache; cross-rate derivation formula; stale cache fallback strategy
+
+## Phase 10 — Update Deployment Configuration
+
+- [ ] Add missing configuration values to docker composes and sh scripts
+- [ ] Print instructions for setting new configuration values in github actions
+- [ ] Update github actions to include new configuration values in production deployment steps (e.g. via secrets)

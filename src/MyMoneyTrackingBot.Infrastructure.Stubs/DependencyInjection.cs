@@ -15,6 +15,10 @@ public static class DependencyInjection
         services.AddSingleton<IPurchaseRepository, StubPurchaseRepository>();
         services.AddSingleton<ICategoryRepository, StubCategoryRepository>();
         services.AddSingleton<IPurchaseCategorizationService, StubPurchaseCategorizationService>();
+        services.AddSingleton<StubCurrencyConverter>();
+        services.AddSingleton<ICurrencyConverter>(sp => sp.GetRequiredService<StubCurrencyConverter>());
+        services.AddSingleton<StubExchangeRateCacheRepository>();
+        services.AddSingleton<IExchangeRateCacheRepository>(sp => sp.GetRequiredService<StubExchangeRateCacheRepository>());
         services.AddScoped<IUnitOfWork, StubUnitOfWork>();
 
         return services;
