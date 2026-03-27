@@ -6,6 +6,8 @@ SELECT p.id,
        p.amount,
        p.label,
        p.comment,
+       p.original_amount     AS OriginalAmount,
+       p.original_currency   AS OriginalCurrency,
        p.telegram_message_id AS TelegramMessageId,
        p.created_at          AS CreatedAt
   FROM purchases p

@@ -13,7 +13,7 @@ public interface IExchangeRateCacheRepository
         string targetCurrency,
         CancellationToken ct = default);
 
-    Task Upsert(
+    Task Insert(
         ExchangeRateCacheEntry entry,
         CancellationToken ct = default);
 }

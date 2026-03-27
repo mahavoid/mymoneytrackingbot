@@ -8,7 +8,7 @@ Allow users to record purchases in their own currency, with automatic conversion
 
 **Confirmation when converted:** `✅ 500.00 RUB (5.50 EUR) — groceries (Food)`
 
-**Exchange rates:** fetched from OpenExchangeRates API on demand per currency pair, cached in DB for 12 h.
+**Exchange rates:** fetched from Exchange Rate API on demand per currency pair, cached in DB for 12 h.
 EUR is the base currency. Cache stores rows of `(base_currency, target_currency, rate)` where `rate` = how many target per 1 base.
 Cross-rate formula: `amount × (rate[EUR→to] / rate[EUR→from])`. Special case: if either side is EUR, its rate is 1.0 (no lookup needed).
 
@@ -72,44 +72,35 @@ Cross-rate formula: `amount × (rate[EUR→to] / rate[EUR→from])`. Special cas
 ## Phase 4 — Infrastructure
 
 ### SQL — Users
-- [ ] `UserRow.cs` — add `string? DefaultCurrency`
-- [ ] `UpsertUser.sql` — add `default_currency` to `RETURNING` clause only (do **not** overwrite it in the `SET` list so existing preferences are preserved)
-- [ ] `UpdateUserDefaultCurrency/` (new folder):
-  - `UpdateUserDefaultCurrency.sql` — `UPDATE users SET default_currency = @DefaultCurrency WHERE telegram_user_id = @TelegramUserId RETURNING …`
-  - `UpdateUserDefaultCurrencySqlCommand.cs` — `Parameters(long TelegramUserId, string DefaultCurrency)` → `UserRow`
+- [x] `UserRow.cs` — add `string? DefaultCurrency`
+- [x] `UpsertUser.sql` — add `default_currency` to `RETURNING` clause only (do **not** overwrite it in the `SET` list so existing preferences are preserved)
+- [x] `UpdateUserDefaultCurrency/` (new folder):
+  - `UpdateUserDefaultCurrency.sql` — `UPDATE users SET default_currency = @DefaultCurrency WHERE telegram_user_id = @TelegramUserId`
+  - `UpdateUserDefaultCurrencySqlCommand.cs` — `Parameters(long TelegramUserId, string DefaultCurrency)` → `Task`
 
 ### SQL — Purchases
-- [ ] `PurchaseRow.cs` — add `decimal? OriginalAmount`, `string? OriginalCurrency`
-- [ ] `InsertPurchase.sql` — add `original_amount`, `original_currency` to INSERT columns and RETURNING
-- [ ] `InsertPurchaseSqlCommand.cs` — add `decimal? OriginalAmount`, `string? OriginalCurrency` to `Parameters`
-- [ ] All SELECT purchase SQL files — add `original_amount AS OriginalAmount`, `original_currency AS OriginalCurrency`
+- [x] `PurchaseRow.cs` — add `decimal? OriginalAmount`, `string? OriginalCurrency`
+- [x] `InsertPurchase.sql` — add `original_amount`, `original_currency` to INSERT columns and RETURNING
+- [x] `InsertPurchaseSqlCommand.cs` — add `decimal? OriginalAmount`, `string? OriginalCurrency` to `Parameters`
+- [x] All SELECT purchase SQL files — add `original_amount AS OriginalAmount`, `original_currency AS OriginalCurrency`
 
 ### SQL — Exchange Rate Cache (new folder `SqlCommands/ExchangeRateCache/`)
-- [ ] `ExchangeRateCacheRow.cs` (new) — `internal sealed record ExchangeRateCacheRow(string BaseCurrency, string TargetCurrency, decimal Rate, DateTimeOffset FetchedAt)`
-- [ ] `SelectExchangeRate/SelectExchangeRate.sql` + `SelectExchangeRateSqlCommand.cs` (new) — `SELECT … WHERE base_currency = @BaseCurrency AND target_currency = @TargetCurrency`
-- [ ] `UpsertExchangeRate/UpsertExchangeRate.sql` + `UpsertExchangeRateSqlCommand.cs` (new) — `INSERT … ON CONFLICT (base_currency, target_currency) DO UPDATE SET rate = EXCLUDED.rate, fetched_at = EXCLUDED.fetched_at`
+- [x] `ExchangeRateCacheRow.cs` (new) — `internal sealed record ExchangeRateCacheRow(string BaseCurrency, string TargetCurrency, decimal Rate, DateTimeOffset FetchedAt)`
+- [x] `SelectExchangeRate/SelectExchangeRate.sql` + `SelectExchangeRateSqlCommand.cs` (new) — `SELECT … WHERE base_currency = @BaseCurrency AND target_currency = @TargetCurrency`
+- [x] `UpsertExchangeRate/UpsertExchangeRate.sql` + `UpsertExchangeRateSqlCommand.cs` (new) — `INSERT … ON CONFLICT (base_currency, target_currency) DO UPDATE SET rate = EXCLUDED.rate, fetched_at = EXCLUDED.fetched_at`
 
 ### Repositories
-- [ ] `DapperUserRepository.cs` — update `MapToUser()` to read `defaultCurrency`; implement `SetDefaultCurrency` using `UpdateUserDefaultCurrencySqlCommand`
-- [ ] `DapperExchangeRateCacheRepository.cs` (new) — implements `IExchangeRateCacheRepository` using `SelectExchangeRateSqlCommand` and `UpsertExchangeRateSqlCommand`
+- [x] `DapperUserRepository.cs` — update `MapToUser()` to read `defaultCurrency`; implement `SetDefaultCurrency` using `UpdateUserDefaultCurrencySqlCommand`
+- [x] `DapperPurchaseRepository.cs` — update `Create()` and `MapToPurchase()` with original fields
+- [x] `DapperExchangeRateCacheRepository.cs` (new) — implements `IExchangeRateCacheRepository` using `SelectExchangeRateSqlCommand` and `UpsertExchangeRateSqlCommand`
 
 ### Exchange Rate Converter
-- [ ] Add `OpenExchangeRates.NET` NuGet package
-- [ ] `ExchangeRates/OpenExchangeRatesCurrencyConverter.cs` (new) — implements `ICurrencyConverter`:
-  - `Convert(amount, from, to)`:
-    1. If `from == to`: return `amount` immediately
-    2. Call `GetOrFetchEurRate(from)` and `GetOrFetchEurRate(to)` (each is 1.0 when the currency is EUR)
-    3. Return `amount × (rateTo / rateFrom)`
-  - `GetOrFetchEurRate(currency)`:
-    1. If `currency == "EUR"`: return `1.0`
-    2. Query cache via `IExchangeRateCacheRepository.GetRate("EUR", currency)`
-    3. If missing or `fetched_at < now − 12 h`: call `client.GetLatestRatesAsync(baseCurrency: "EUR", currencies: [currency])`; upsert the single returned row; return the new rate
-    4. On API failure with a cached (stale) entry: log warning, return stale rate
-    5. On API failure with no cached entry: throw `UnsupportedCurrencyException`
-- [ ] `appsettings.json` — add `"OpenExchangeRates": { "AppId": "" }` section
+- [x] Add `Microsoft.Extensions.Http` NuGet package (for `IHttpClientFactory`)
+- [x] `ExchangeRates/ExchangeRateApiCurrencyConverter.cs` (new) — implements `ICurrencyConverter` using `HttpClient` + `IExchangeRateCacheRepository`
+- [x] `appsettings.json` — add `"ExchangeRateApi": { "ApiKey": "" }` section
 
 ### DI
-- [ ] `DependencyInjection.cs` — register `OpenExchangeRatesClient` (singleton), `DapperExchangeRateCacheRepository` (scoped), `OpenExchangeRatesCurrencyConverter` as `ICurrencyConverter` (scoped), new SQL command singletons
+- [x] `DependencyInjection.cs` — register `IHttpClientFactory` (via `AddHttpClient`), `DapperExchangeRateCacheRepository` (scoped), `ExchangeRateApiCurrencyConverter` as `ICurrencyConverter` (scoped), new SQL command singletons
 
 ---
 

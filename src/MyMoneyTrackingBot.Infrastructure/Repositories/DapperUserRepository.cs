@@ -3,6 +3,7 @@ using MyMoneyTrackingBot.Domain.Repositories;
 using MyMoneyTrackingBot.Infrastructure.Data;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Users;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Users.SelectUserByTelegramUserId;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Users.UpdateUserDefaultCurrency;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Users.UpsertUser;
 using Optional;
 
@@ -13,15 +14,18 @@ internal sealed class DapperUserRepository : IUserRepository
     private readonly DapperUnitOfWork unitOfWork;
     private readonly SelectUserByTelegramUserIdSqlCommand selectByTelegramUserId;
     private readonly UpsertUserSqlCommand upsertUser;
+    private readonly UpdateUserDefaultCurrencySqlCommand updateDefaultCurrency;
 
     public DapperUserRepository(
         DapperUnitOfWork unitOfWork,
         SelectUserByTelegramUserIdSqlCommand selectByTelegramUserId,
-        UpsertUserSqlCommand upsertUser)
+        UpsertUserSqlCommand upsertUser,
+        UpdateUserDefaultCurrencySqlCommand updateDefaultCurrency)
     {
         this.unitOfWork = unitOfWork;
         this.selectByTelegramUserId = selectByTelegramUserId;
         this.upsertUser = upsertUser;
+        this.updateDefaultCurrency = updateDefaultCurrency;
     }
 
     public async Task<Option<User>> GetByTelegramUserId(
@@ -62,19 +66,25 @@ internal sealed class DapperUserRepository : IUserRepository
         return MapToUser(row: row);
     }
 
-    public Task SetDefaultCurrency(
+    public async Task SetDefaultCurrency(
         long telegramUserId,
         string currency,
-        CancellationToken ct = default) =>
-        throw new NotImplementedException("Implement in Phase 4.");
-
-    private static User MapToUser(UserRow row)
+        CancellationToken ct = default)
     {
-        return User.Reconstitute(
+        await this.updateDefaultCurrency.Execute(
+            unitOfWork: this.unitOfWork,
+            parameters: new UpdateUserDefaultCurrencySqlCommand.Parameters(
+                TelegramUserId: telegramUserId,
+                DefaultCurrency: currency),
+            ct: ct);
+    }
+
+    private static User MapToUser(UserRow row) =>
+        User.Reconstitute(
             id: row.Id,
             telegramUserId: row.TelegramUserId,
             telegramUsername: row.TelegramUsername,
             personalChatId: row.PersonalChatId,
+            defaultCurrency: row.DefaultCurrency,
             createdAt: row.CreatedAt);
-    }
 }
