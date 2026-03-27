@@ -10,9 +10,8 @@ This document describes every command and message pattern the bot understands, t
 2. [MVP Commands](#mvp-commands)
    - [/start](#start)
    - [/delete](#delete)
-3. [Non-MVP Commands (Phase 5)](#non-mvp-commands-phase-5)
-   - [/invite](#invite)
    - [/setbudget](#setbudget)
+3. [Non-MVP Commands (Phase 5)](#non-mvp-commands-phase-5)
    - [/summary](#summary)
    - [/export](#export)
 4. [Update Types Handled](#update-types-handled)
@@ -191,7 +190,7 @@ Deletes **all purchases** that were recorded in the message being replied to. A 
 **Preconditions:**
 - The message must be a reply (`reply_to_message` must be present).
 - The referenced message must correspond to one or more recorded purchases in the same chat.
-- The requesting user must be a member of the budget those purchases belong to.
+- The requesting user must be the **author** of those purchases, or a **group chat administrator/creator** (for group chats).
 
 **Success replies:**
 ```
@@ -209,64 +208,24 @@ _(when the message contained multiple purchases; N is taken from the API respons
 |---|---|
 | Used without replying to a message | `⚠️ Please reply to the purchase message you want to delete.` |
 | Referenced message has no matching purchases | `⚠️ No purchases found for that message.` |
-| User is not a member of the purchase's budget | `⛔ You don't have permission to delete those purchases.` |
+| User is not the author and is not a group admin | `⛔ You can only delete your own purchases.` |
 | API or server error | `❌ Something went wrong. Please try again later.` |
 
 **Sequence:**
 1. Bot detects `/delete` with `reply_to_message` set
-2. Calls `DELETE /purchases/by-message` with `{ telegramChatId, referencedMessageId, requestingTelegramUserId }`
-3. On `200` → reads `deletedCount`; replies `"🗑 Purchase deleted."` (N=1) or `"🗑 N purchases deleted."` (N>1)
-4. On `403` → replies with permission error
-5. On `404` → replies with not-found error
-6. On other error → replies with generic error
-
----
-
-## Non-MVP Commands (Phase 5)
-
-The following commands are not implemented in the MVP. They are listed here as a forward-looking specification for Phase 5.
-
----
-
-### `/invite`
-
-**Available in:** private chat, group chat  
-**Phase:** Phase 5 — Shared Budgets
-
-Invites another Telegram user to the caller's active budget as a contributor.
-
-**Usage:**
-```
-/invite
-```
-
-After sending `/invite`, the bot prompts the user to share a contact using Telegram's native **Send Contact** UI. The bot then receives a `contact` update with the invited user's Telegram user ID and calls `POST /budgets/{id}/members`.
-
-**Bot prompt:**
-```
-👥 Please share the contact of the person you want to invite.
-Use the 📎 attachment button → Contact.
-```
-
-**Success reply:**
-```
-✅ @username has been added to budget "Family" as a contributor.
-```
-
-**Failure replies:**
-
-| Situation | Reply |
-|---|---|
-| Caller is not a budget owner | `⛔ Only the budget owner can invite members.` |
-| Contact has no Telegram account | `⚠️ That contact doesn't appear to have a Telegram account.` |
-| User already a member | `⚠️ That user is already a member of this budget.` |
+2. In group chats: calls `GetChatMember` to check if the requesting user is an administrator or creator; defaults to `isAdmin = false` on failure
+3. Calls `DELETE /purchases/by-message` with `{ telegramChatId, referencedMessageId, requestingTelegramUserId, isAdmin }`
+4. On `200` → reads `deletedCount`; replies `"🗑 Purchase deleted."` (N=1) or `"🗑 N purchases deleted."` (N>1)
+5. On `403` → replies with permission error
+6. On `404` → replies with not-found error
+7. On other error → replies with generic error
 
 ---
 
 ### `/setbudget`
 
-**Available in:** private chat, group chat  
-**Phase:** Phase 5 — Shared Budgets
+**Available in:** private chat, group chat
+**Phase:** MVP
 
 Switches the active budget for the current chat. All subsequent purchases in this chat will be recorded under the selected budget.
 
@@ -279,15 +238,15 @@ The bot replies with an inline keyboard listing all budgets the user belongs to.
 
 **Bot reply:**
 ```
-📂 Select the active budget for this chat:
+Which budget should be active for this chat?
 
-  [ Personal (USD) ]
+  [ Personal (EUR) ]
   [ Family (EUR)   ]
 ```
 
-**Success reply (after selection):**
+**Success reply (after selection, the keyboard message is edited in-place):**
 ```
-✅ Active budget set to "Family" (EUR) for this chat.
+✅ Active budget updated for this chat.
 ```
 
 **Failure replies:**
@@ -295,18 +254,31 @@ The bot replies with an inline keyboard listing all budgets the user belongs to.
 | Situation | Reply |
 |---|---|
 | User is not a member of the selected budget | `⛔ You don't have access to that budget.` |
+| Budget type does not match chat type | `⚠️ This budget type doesn't match the chat type.` |
+| Budget not found | `⚠️ Budget not found.` |
 | No budgets found for user | `⚠️ You have no budgets yet. Record a purchase first.` |
 | API or server error | `❌ Something went wrong. Please try again later.` |
 
+**Budget type rules enforced on selection:**
+- Personal budgets (`is_personal = true`) may only be set as active for **private chats**.
+- Shared budgets (`is_personal = false`) may only be set as active for **group chats**.
+
 **Sequence:**
 1. Bot detects `/setbudget`
-2. Calls `GET /budgets` (future endpoint) to list budgets the user belongs to; presents inline keyboard
-3. User taps a budget
-4. Calls `PUT /chats/{telegramChatId}/active-budget` with `{ budgetId, requestingTelegramUserId }`
-5. On `204` → replies with success message
-6. On `403` → replies with permission error
-7. On `404` → replies with not-found error
-8. On other error → replies with generic error
+2. Calls `GET /budgets?requestingTelegramUserId=<id>` to list budgets the user belongs to; presents inline keyboard
+3. User taps a budget button (callback data: `setbudget:<budgetId>`)
+4. Bot answers the callback query, then calls `PUT /chats/{telegramChatId}/active-budget` with `{ budgetId, requestingTelegramUserId }`
+5. On `204` → edits the keyboard message to show success text
+6. On `403` → edits the message with permission error
+7. On `404` → edits the message with not-found error
+8. On `422` → edits the message with type-mismatch error
+9. On other error → edits the message with generic error
+
+---
+
+## Non-MVP Commands (Phase 5)
+
+The following commands are not yet implemented. They are listed here as a forward-looking specification for Phase 5.
 
 ---
 
@@ -378,9 +350,9 @@ CSV columns: `date`, `amount`, `currency`, `label`, `category`, `recorded_by`
 | `message` — `/start` command | Any chat | Send greeting reply |
 | `message` — `/delete` command with `reply_to_message` | Any chat | Delete purchase via `DELETE /purchases/by-message` |
 | `message` — `/delete` command **without** `reply_to_message` | Any chat | Reply with usage hint |
+| `message` — `/setbudget` command | Any chat | Fetch user's budgets via `GET /budgets`; present inline keyboard |
 | `message` — any message from any chat | Any chat | Call `POST /users/ensure` (with `personalChatId` when from a private chat) to ensure the user record exists |
-| `message` — `contact` update _(Phase 5)_ | Any chat | Process budget invitation |
-| `callback_query` — budget selection _(Phase 5)_ | Any chat | Confirm active budget change |
+| `callback_query` — `setbudget:<budgetId>` | Any chat | Call `PUT /chats/{telegramChatId}/active-budget`; edit the keyboard message with result |
 | All other update types | — | Silently ignored; no reply sent |
 
 ---
@@ -401,17 +373,17 @@ The bot **never** exposes stack traces or internal error details to Telegram use
 
 The following commands should be registered with [@BotFather](https://t.me/BotFather) using `/setcommands` so they appear in Telegram's command autocomplete:
 
-**MVP command list (register immediately):**
+**Current command list:**
 ```
 start - Get started and learn how to use the bot
 delete - Delete a purchase (reply to its message)
+setbudget - Switch the active budget for this chat
 ```
 
 **Full command list (register after Phase 5):**
 ```
 start - Get started and learn how to use the bot
 delete - Delete a purchase (reply to its message)
-invite - Invite someone to your shared budget
 setbudget - Switch the active budget for this chat
 summary - Show spending summary for the current month
 export - Export purchases as a CSV file

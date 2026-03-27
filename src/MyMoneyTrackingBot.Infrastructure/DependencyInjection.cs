@@ -14,6 +14,7 @@ using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.InsertBudgetMember;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectActiveBudgetForChat;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectBudgetById;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectBudgetMembers;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectBudgetsByUser;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectPersonalBudgetForUser;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Chats.SelectChatByTelegramChatId;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Chats.SetActiveBudget;
@@ -69,6 +70,7 @@ public static class DependencyInjection
         services.AddSingleton<InsertBudgetMemberSqlCommand>();
         services.AddSingleton<SelectBudgetMembersSqlCommand>();
         services.AddSingleton<ExistsBudgetMemberSqlCommand>();
+        services.AddSingleton<SelectBudgetsByUserSqlCommand>();
         services.AddSingleton<InsertPurchaseSqlCommand>();
         services.AddSingleton<SelectPurchasesByMessageReferenceSqlCommand>();
         services.AddSingleton<DeletePurchasesByMessageReferenceSqlCommand>();

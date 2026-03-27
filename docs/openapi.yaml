@@ -184,6 +184,36 @@ paths:
   # Budgets
   # -------------------------------------------------------------------------
   /budgets:
+    get:
+      operationId: getUserBudgets
+      summary: List budgets for a user
+      description: >
+        Returns all budgets the specified user belongs to (as owner or
+        contributor), ordered by creation date. Used by the bot to populate
+        the `/setbudget` inline keyboard.
+      tags: [Budgets]
+      parameters:
+        - name: requestingTelegramUserId
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+          description: Telegram user ID of the requesting user
+      responses:
+        '200':
+          description: List of budgets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BudgetDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
     post:
       operationId: createBudget
       summary: Create a new budget
@@ -262,45 +292,6 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
-  /budgets/{id}/members:
-    post:
-      operationId: addBudgetMember
-      summary: Add a contributor to a budget
-      description: >
-        Adds a user as a contributor to an existing budget. The requesting
-        user must be the budget owner. If the invited user has never interacted
-        with the bot, a stub `User` record is created and enrolled; the record
-        is fully activated on their first message.
-      tags: [Budgets]
-      parameters:
-        - $ref: '#/components/parameters/BudgetId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AddBudgetMemberRequest'
-            example:
-              requestingTelegramUserId: 123456789
-              invitedTelegramUserId: 987654321
-      responses:
-        '204':
-          description: Member added
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: User is already a member of this budget
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetails'
-
   # -------------------------------------------------------------------------
   # Chats
   # -------------------------------------------------------------------------
@@ -336,6 +327,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
 
 # ---------------------------------------------------------------------------
 # Components
@@ -471,7 +464,7 @@ components:
 
     DeletePurchaseByMessageRequest:
       type: object
-      required: [telegramChatId, referencedMessageId, requestingTelegramUserId]
+      required: [telegramChatId, referencedMessageId, requestingTelegramUserId, isAdmin]
       properties:
         telegramChatId:
           type: integer
@@ -485,6 +478,12 @@ components:
           type: integer
           format: int64
           description: Telegram user ID of the user issuing the /delete command
+        isAdmin:
+          type: boolean
+          description: >
+            Whether the requesting user is an administrator or creator of the
+            group chat. Determined by the bot via Telegram's GetChatMember API
+            before calling this endpoint. Always false for private chats.
 
     CreateBudgetRequest:
       type: object
@@ -503,19 +502,6 @@ components:
           type: string
           pattern: '^[A-Z]{3}$'
           description: ISO 4217 currency code (e.g. USD, EUR, GBP)
-
-    AddBudgetMemberRequest:
-      type: object
-      required: [requestingTelegramUserId, invitedTelegramUserId]
-      properties:
-        requestingTelegramUserId:
-          type: integer
-          format: int64
-          description: Telegram user ID of the budget owner making the invitation
-        invitedTelegramUserId:
-          type: integer
-          format: int64
-          description: Telegram user ID of the user being invited
 
     SetActiveBudgetRequest:
       type: object
@@ -601,7 +587,7 @@ components:
 
     BudgetDto:
       type: object
-      required: [id, name, ownerId, currency, createdAt]
+      required: [id, name, ownerId, currency, createdAt, isPersonal]
       properties:
         id:
           type: string
@@ -616,6 +602,11 @@ components:
         createdAt:
           type: string
           format: date-time
+        isPersonal:
+          type: boolean
+          description: >
+            true for auto-created personal budgets (private chats only);
+            false for manually created shared budgets (group chats only).
 
     BudgetSummaryDto:
       type: object
@@ -710,6 +701,16 @@ components:
 
     NotFound:
       description: The requested resource was not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+    UnprocessableEntity:
+      description: >
+        The request is well-formed but violates a business rule
+        (e.g. assigning a personal budget to a group chat, or recording a
+        purchase in a group chat that has no active budget).
       content:
         application/problem+json:
           schema:

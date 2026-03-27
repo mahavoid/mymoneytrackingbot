@@ -11,12 +11,6 @@ public interface IBudgetService
         string currency,
         CancellationToken ct = default);
 
-    Task<bool> AddMember(
-        Guid budgetId,
-        long invitedTelegramUserId,
-        long requestingTelegramUserId,
-        CancellationToken ct = default);
-
     Task<BudgetSummaryDto> GetBudgetSummary(
         Guid budgetId,
         long requestingTelegramUserId,
@@ -28,5 +22,9 @@ public interface IBudgetService
         long telegramChatId,
         Guid budgetId,
         long requestingTelegramUserId,
+        CancellationToken ct = default);
+
+    Task<IReadOnlyList<BudgetDto>> GetBudgetsForUser(
+        long telegramUserId,
         CancellationToken ct = default);
 }

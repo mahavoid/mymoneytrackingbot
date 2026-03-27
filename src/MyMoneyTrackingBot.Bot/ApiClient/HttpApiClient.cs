@@ -124,22 +124,6 @@ public sealed class HttpApiClient : IApiClient
             ct: ct);
     }
 
-    public async Task AddBudgetMember(
-        Guid budgetId,
-        AddBudgetMemberRequest request,
-        CancellationToken ct = default)
-    {
-        var response = await this.httpClient.PostAsJsonAsync(
-            requestUri: $"budgets/{budgetId}/members",
-            value: request,
-            options: JsonOptions,
-            cancellationToken: ct);
-
-        await EnsureSuccess(
-            response: response,
-            ct: ct);
-    }
-
     public async Task SetActiveBudget(
         long telegramChatId,
         SetActiveBudgetRequest request,
@@ -159,6 +143,19 @@ public sealed class HttpApiClient : IApiClient
             cancellationToken: ct);
 
         await EnsureSuccess(
+            response: response,
+            ct: ct);
+    }
+
+    public async Task<IReadOnlyList<BudgetResponse>> GetUserBudgets(
+        long telegramUserId,
+        CancellationToken ct = default)
+    {
+        var response = await this.httpClient.GetAsync(
+            requestUri: $"budgets?requestingTelegramUserId={telegramUserId}",
+            cancellationToken: ct);
+
+        return await ReadResponse<List<BudgetResponse>>(
             response: response,
             ct: ct);
     }

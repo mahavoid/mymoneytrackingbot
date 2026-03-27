@@ -82,72 +82,6 @@ internal sealed class BudgetService : IBudgetService
         }
     }
 
-    public async Task<bool> AddMember(
-        Guid budgetId,
-        long invitedTelegramUserId,
-        long requestingTelegramUserId,
-        CancellationToken ct = default)
-    {
-        await this.unitOfWork.Begin(ct);
-        try
-        {
-            var requestingUserOption = await userRepository.GetByTelegramUserId(
-                telegramUserId: requestingTelegramUserId,
-                ct: ct);
-
-            var requestingUser = requestingUserOption.Match(
-                some: u => u,
-                none: () => throw new UserNotFoundException(requestingTelegramUserId));
-
-            var budgetOption = await this.budgetRepository.GetById(
-                id: budgetId,
-                ct: ct);
-
-            var budget = budgetOption.Match(
-                some: b => b,
-                none: () => throw new BudgetNotFoundException(budgetId));
-
-            if (budget.OwnerId != requestingUser.Id)
-                throw new ForbiddenException(
-                    $"User {requestingTelegramUserId} is not the owner of budget {budgetId}.");
-
-            var invitedUserOption = await userRepository.GetByTelegramUserId(
-                telegramUserId: invitedTelegramUserId,
-                ct: ct);
-
-            var invitedUser = await invitedUserOption.Match(
-                some: u => Task.FromResult(u),
-                none: () => CreateStubUser(telegramUserId: invitedTelegramUserId, ct: ct));
-
-            var alreadyMember = await this.budgetRepository.IsMember(
-                budgetId: budgetId,
-                userId: invitedUser.Id,
-                ct: ct);
-
-            if (alreadyMember)
-                throw new AlreadyMemberException(
-                    budgetId: budgetId,
-                    telegramUserId: invitedTelegramUserId);
-
-            var contributorMember = BudgetMember.CreateContributor(
-                budgetId: budgetId,
-                userId: invitedUser.Id);
-
-            await this.budgetRepository.AddMember(
-                member: contributorMember,
-                ct: ct);
-
-            await this.unitOfWork.Commit(ct);
-
-            return true;
-        }
-        catch
-        {
-            await this.unitOfWork.Rollback(ct);
-            throw;
-        }
-    }
-
     public async Task<BudgetSummaryDto> GetBudgetSummary(
         Guid budgetId,
         long requestingTelegramUserId,
@@ -266,8 +200,8 @@ internal sealed class BudgetService : IBudgetService
                 id: budgetId,
                 ct: ct);
 
-            budgetOption.Match(
-                some: _ => { },
+            var budget = budgetOption.Match(
+                some: b => b,
                 none: () => throw new BudgetNotFoundException(budgetId));
 
             var isMember = await this.budgetRepository.IsMember(
@@ -278,6 +212,14 @@ internal sealed class BudgetService : IBudgetService
             if (!isMember)
                 throw new ForbiddenException(
                     $"User {requestingTelegramUserId} is not a member of budget {budgetId}.");
+
+            if (chat.IsGroup && budget.IsPersonal)
+                throw new BudgetTypeMismatchException(
+                    $"Personal budget '{budget.Name}' cannot be assigned to a group chat.");
+
+            if (!chat.IsGroup && !budget.IsPersonal)
+                throw new BudgetTypeMismatchException(
+                    $"Shared budget '{budget.Name}' cannot be assigned to a private chat.");
 
             await this.chatRepository.SetActiveBudget(
                 chatId: chat.Id,
@@ -293,14 +235,41 @@ internal sealed class BudgetService : IBudgetService
         }
     }
 
-    private async Task<User> CreateStubUser(
+    public async Task<IReadOnlyList<BudgetDto>> GetBudgetsForUser(
         long telegramUserId,
-        CancellationToken ct)
+        CancellationToken ct = default)
     {
-        return await this.userRepository.Upsert(
-            telegramUserId: telegramUserId,
-            telegramUsername: Option.None<string>(),
-            personalChatId: Option.None<long>(),
-            ct: ct);
+        await this.unitOfWork.Begin(ct);
+        try
+        {
+            var userOption = await this.userRepository.GetByTelegramUserId(
+                telegramUserId: telegramUserId,
+                ct: ct);
+
+            var user = userOption.Match(
+                some: u => u,
+                none: () => throw new UserNotFoundException(telegramUserId));
+
+            var budgets = await this.budgetRepository.GetByUser(
+                userId: user.Id,
+                ct: ct);
+
+            await this.unitOfWork.Commit(ct);
+
+            return budgets
+                .Select(b => new BudgetDto(
+                    Id: b.Id,
+                    Name: b.Name,
+                    OwnerId: b.OwnerId,
+                    Currency: b.Currency,
+                    CreatedAt: b.CreatedAt))
+                .ToList();
+        }
+        catch
+        {
+            await this.unitOfWork.Rollback(ct);
+            throw;
+        }
     }
+
 }

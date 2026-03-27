@@ -114,7 +114,7 @@ public sealed class StubBudgetRepository(StubDataStore store) : IBudgetRepositor
     public Task<Option<Budget>> GetPersonalBudgetForUser(Guid userId, CancellationToken ct = default)
     {
         var personal = store.Budgets.Values
-            .FirstOrDefault(b => b.OwnerId == userId && b.Name == Budget.DefaultPersonalName);
+            .FirstOrDefault(b => b.OwnerId == userId && b.IsPersonal);
         return Task.FromResult(personal is not null ? personal.Some() : Option.None<Budget>());
     }
 
@@ -136,6 +136,14 @@ public sealed class StubBudgetRepository(StubDataStore store) : IBudgetRepositor
 
     public Task<bool> IsMember(Guid budgetId, Guid userId, CancellationToken ct = default) =>
         Task.FromResult(store.Members.Any(m => m.BudgetId == budgetId && m.UserId == userId));
+
+    public Task<IReadOnlyList<Budget>> GetByUser(Guid userId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Budget>>(
+            store.Members
+                .Where(m => m.UserId == userId)
+                .Select(m => store.Budgets.TryGetValue(m.BudgetId, out var b) ? b : null)
+                .OfType<Budget>()
+                .ToList());
 }
 
 public sealed class StubPurchaseRepository(StubDataStore store) : IPurchaseRepository

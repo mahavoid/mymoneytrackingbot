@@ -52,6 +52,7 @@ internal static class PurchaseEndpoints
                 telegramChatId: request.TelegramChatId,
                 referencedMessageId: request.ReferencedMessageId,
                 requestingTelegramUserId: request.RequestingTelegramUserId,
+                isAdmin: request.IsAdmin,
                 ct: ct);
 
             return Results.Ok(new DeletePurchasesResponse(DeletedCount: deletedCount));

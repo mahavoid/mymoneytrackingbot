@@ -20,5 +20,6 @@ public interface IPurchaseService
         long telegramChatId,
         long referencedMessageId,
         long requestingTelegramUserId,
+        bool isAdmin,
         CancellationToken ct = default);
 }

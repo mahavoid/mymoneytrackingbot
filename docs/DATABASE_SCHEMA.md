@@ -74,7 +74,7 @@ CREATE TABLE users (
 
 **Notes:**
 - `personal_chat_id` is populated on the first private-chat message and kept up to date via `POST /users/ensure`.
-- A stub record (only `telegram_user_id` set, everything else `NULL`) is created when a user is invited to a budget before they have ever messaged the bot.
+- A user row is created (or updated) on every incoming Telegram message via `POST /users/ensure`.
 
 ---
 
@@ -113,11 +113,12 @@ The central grouping unit. Every purchase belongs to exactly one budget. Budgets
 
 ```sql
 CREATE TABLE budgets (
-    id         UUID        PRIMARY KEY,
-    name       TEXT        NOT NULL,
-    owner_id   UUID        NOT NULL        REFERENCES users(id),
-    currency   CHAR(3)     NOT NULL        DEFAULT 'USD',
-    created_at TIMESTAMPTZ NOT NULL
+    id          UUID        PRIMARY KEY,
+    name        TEXT        NOT NULL,
+    owner_id    UUID        NOT NULL        REFERENCES users(id),
+    currency    CHAR(3)     NOT NULL        DEFAULT 'USD',
+    created_at  TIMESTAMPTZ NOT NULL,
+    is_personal BOOLEAN     NOT NULL        DEFAULT false
 );
 ```
 
@@ -128,10 +129,12 @@ CREATE TABLE budgets (
 | `owner_id` | `UUID` | No | FK → `users.id` — the user who created the budget |
 | `currency` | `CHAR(3)` | No | ISO 4217 currency code (e.g. `USD`, `EUR`, `GBP`) |
 | `created_at` | `TIMESTAMPTZ` | No | UTC creation timestamp |
+| `is_personal` | `BOOLEAN` | No | `true` for auto-created personal budgets; `false` for all manually created shared budgets. Controls which chat types the budget may be assigned to: personal budgets may only be active in private chats; shared budgets may only be active in group chats. |
 
 **Notes:**
-- A personal budget named `"Personal"` in `USD` is auto-created for a user on their first purchase.
+- A personal budget (`is_personal = true`) is auto-created for a user on their first purchase in a private chat. It is never created for group chats.
 - The owner is automatically added to `budget_members` with `role = 'owner'` when the budget is created.
+- Any user who records a purchase in a chat is automatically enrolled in that chat's active budget as a `'contributor'` if they are not already a member.
 
 ---
 
@@ -158,7 +161,8 @@ CREATE TABLE budget_members (
 
 **Notes:**
 - Composite primary key `(budget_id, user_id)` enforces uniqueness.
-- All members of a budget (regardless of role) can record and delete purchases within that budget.
+- All members of a budget (regardless of role) can record purchases within that budget.
+- A purchase can only be deleted by its author or a group chat admin (checked by the bot via Telegram's `GetChatMember` API before calling the delete endpoint).
 
 ---
 
@@ -318,6 +322,7 @@ Applied by migration `003_seed_system_categories.sql`. All seeded rows have `bud
 | `001_initial_schema.sql` | Creates all six tables with columns, types, and constraints |
 | `002_indexes.sql` | Creates all six indexes listed above |
 | `003_seed_system_categories.sql` | Inserts the six system categories with their keyword arrays |
+| `004_add_is_personal_to_budgets.sql` | Adds `is_personal BOOLEAN NOT NULL DEFAULT false` to `budgets`; backfills `true` for all rows where `name = 'Personal'` |
 
 Scripts are embedded as assembly resources in `MyMoneyTrackingBot.Infrastructure` and applied at application startup by `DatabaseMigrator` using **DbUp**. DbUp tracks applied scripts in a `schemaversions` table and never re-applies a script.
 

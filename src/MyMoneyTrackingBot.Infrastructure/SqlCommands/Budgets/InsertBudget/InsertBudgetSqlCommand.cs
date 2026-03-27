@@ -10,7 +10,8 @@ internal sealed class InsertBudgetSqlCommand : SqlCommandBase
         string Name,
         Guid OwnerId,
         string Currency,
-        DateTimeOffset CreatedAt);
+        DateTimeOffset CreatedAt,
+        bool IsPersonal);
 
     public async Task<BudgetRow> Execute(
         DapperUnitOfWork unitOfWork,

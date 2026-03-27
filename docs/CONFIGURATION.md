@@ -7,7 +7,7 @@ All configuration follows the standard **ASP.NET Core configuration model**: val
 ## Table of Contents
 
 1. [Configuration Sources & Precedence](#configuration-sources--precedence)
-2. [Bot Service (`MyMoneyTrackingBot.Bot`)](#bot-service-mymoneytackingbotbot)
+2. [Bot Service (`MyMoneyTrackingBot.Bot`)](#bot-service-mymoneytrackingbotbot)
    - [BotOptions](#botoptions)
    - [ApiClientOptions](#apiclientoptions)
    - [Serilog (Bot)](#serilog-bot)

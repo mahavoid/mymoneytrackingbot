@@ -166,222 +166,6 @@ public sealed class BudgetServiceTests
         await this.unitOfWork.DidNotReceive().Commit(Arg.Any<CancellationToken>());
     }
 
-    // ── AddMember ────────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task AddMember_ReturnsTrue_WhenOwnerInvitesNewUser()
-    {
-        // Arrange
-        var budget = Budget.Create(
-            ownerId: OwnerUser.Id,
-            name: "Family",
-            currency: "EUR");
-        this.userRepository
-            .GetByTelegramUserId(
-                telegramUserId: 100L,
-                ct: Arg.Any<CancellationToken>())
-            .Returns(OwnerUser.Some());
-        this.userRepository
-            .GetByTelegramUserId(
-                telegramUserId: 200L,
-                ct: Arg.Any<CancellationToken>())
-            .Returns(OtherUser.Some());
-        this.budgetRepository
-            .GetById(
-                id: Arg.Any<Guid>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(budget.Some());
-        this.budgetRepository
-            .IsMember(
-                budgetId: Arg.Any<Guid>(),
-                userId: Arg.Any<Guid>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(false);
-
-        // Act
-        var result = await this.sut.AddMember(
-            budgetId: budget.Id,
-            invitedTelegramUserId: 200L,
-            requestingTelegramUserId: 100L);
-
-        // Assert
-        result.Should().BeTrue();
-        await this.budgetRepository.Received(1).AddMember(
-            member: Arg.Is<BudgetMember>(m =>
-                m.UserId == OtherUser.Id && m.Role == BudgetMemberRole.Contributor),
-            ct: Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task AddMember_CreatesStubUser_WhenInvitedUserHasNeverMessaged()
-    {
-        // Arrange
-        var budget = Budget.Create(
-            ownerId: OwnerUser.Id,
-            name: "Family",
-            currency: "EUR");
-        var stubUser = User.CreateStub(telegramUserId: 200L);
-        this.userRepository
-            .GetByTelegramUserId(
-                telegramUserId: 100L,
-                ct: Arg.Any<CancellationToken>())
-            .Returns(OwnerUser.Some());
-        this.userRepository
-            .GetByTelegramUserId(
-                telegramUserId: 200L,
-                ct: Arg.Any<CancellationToken>())
-            .Returns(Option.None<User>());
-        this.userRepository
-            .Upsert(
-                telegramUserId: 200L,
-                telegramUsername: Arg.Any<Option<string>>(),
-                personalChatId: Arg.Any<Option<long>>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(stubUser);
-        this.budgetRepository
-            .GetById(
-                id: Arg.Any<Guid>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(budget.Some());
-        this.budgetRepository
-            .IsMember(
-                budgetId: Arg.Any<Guid>(),
-                userId: Arg.Any<Guid>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(false);
-
-        // Act
-        await this.sut.AddMember(
-            budgetId: budget.Id,
-            invitedTelegramUserId: 200L,
-            requestingTelegramUserId: 100L);
-
-        // Assert
-        await this.userRepository.Received(1).Upsert(
-            telegramUserId: 200L,
-            telegramUsername: Arg.Any<Option<string>>(),
-            personalChatId: Arg.Any<Option<long>>(),
-            ct: Arg.Any<CancellationToken>());
-        await this.budgetRepository.Received(1).AddMember(
-            member: Arg.Is<BudgetMember>(m =>
-                m.UserId == stubUser.Id && m.Role == BudgetMemberRole.Contributor),
-            ct: Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task AddMember_ThrowsUserNotFoundException_WhenRequestingUserNotFound()
-    {
-        // Arrange
-        this.userRepository
-            .GetByTelegramUserId(
-                telegramUserId: Arg.Any<long>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(Option.None<User>());
-
-        // Act
-        var act = () => this.sut.AddMember(
-            budgetId: Guid.NewGuid(),
-            invitedTelegramUserId: 200L,
-            requestingTelegramUserId: 100L);
-
-        // Assert
-        await act.Should().ThrowAsync<UserNotFoundException>();
-    }
-
-    [Fact]
-    public async Task AddMember_ThrowsBudgetNotFoundException_WhenBudgetNotFound()
-    {
-        // Arrange
-        this.userRepository
-            .GetByTelegramUserId(
-                telegramUserId: 100L,
-                ct: Arg.Any<CancellationToken>())
-            .Returns(OwnerUser.Some());
-        this.budgetRepository
-            .GetById(
-                id: Arg.Any<Guid>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(Option.None<Budget>());
-
-        // Act
-        var act = () => this.sut.AddMember(
-            budgetId: Guid.NewGuid(),
-            invitedTelegramUserId: 200L,
-            requestingTelegramUserId: 100L);
-
-        // Assert
-        await act.Should().ThrowAsync<BudgetNotFoundException>();
-    }
-
-    [Fact]
-    public async Task AddMember_ThrowsForbiddenException_WhenRequestingUserIsNotOwner()
-    {
-        // Arrange
-        var budget = Budget.Create(
-            ownerId: OtherUser.Id,
-            name: "Family",
-            currency: "EUR");
-        this.userRepository
-            .GetByTelegramUserId(
-                telegramUserId: 100L,
-                ct: Arg.Any<CancellationToken>())
-            .Returns(OwnerUser.Some());
-        this.budgetRepository
-            .GetById(
-                id: Arg.Any<Guid>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(budget.Some());
-
-        // Act
-        var act = () => this.sut.AddMember(
-            budgetId: budget.Id,
-            invitedTelegramUserId: 200L,
-            requestingTelegramUserId: 100L);
-
-        // Assert
-        await act.Should().ThrowAsync<ForbiddenException>();
-    }
-
-    [Fact]
-    public async Task AddMember_ThrowsAlreadyMemberException_WhenUserAlreadyBelongsToBudget()
-    {
-        // Arrange
-        var budget = Budget.Create(
-            ownerId: OwnerUser.Id,
-            name: "Family",
-            currency: "EUR");
-        this.userRepository
-            .GetByTelegramUserId(
-                telegramUserId: 100L,
-                ct: Arg.Any<CancellationToken>())
-            .Returns(OwnerUser.Some());
-        this.userRepository
-            .GetByTelegramUserId(
-                telegramUserId: 200L,
-                ct: Arg.Any<CancellationToken>())
-            .Returns(OtherUser.Some());
-        this.budgetRepository
-            .GetById(
-                id: Arg.Any<Guid>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(budget.Some());
-        this.budgetRepository
-            .IsMember(
-                budgetId: Arg.Any<Guid>(),
-                userId: Arg.Any<Guid>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(true);
-
-        // Act
-        var act = () => this.sut.AddMember(
-            budgetId: budget.Id,
-            invitedTelegramUserId: 200L,
-            requestingTelegramUserId: 100L);
-
-        // Assert
-        await act.Should().ThrowAsync<AlreadyMemberException>();
-    }
-
     // ── GetBudgetSummary ─────────────────────────────────────────────────
 
     [Fact]
@@ -536,12 +320,8 @@ public sealed class BudgetServiceTests
     [Fact]
     public async Task SetActiveBudgetForChat_CallsSetActiveBudget_WhenUserIsMember()
     {
-        // Arrange
-        var budgetId = Guid.NewGuid();
-        var budget = Budget.Create(
-            ownerId: OtherUser.Id,
-            name: "Shared",
-            currency: "EUR");
+        // Arrange — private chat requires a personal budget
+        var budget = Budget.CreatePersonal(ownerId: OwnerUser.Id);
         this.chatRepository
             .GetByTelegramChatId(
                 telegramChatId: 999L,
@@ -554,12 +334,12 @@ public sealed class BudgetServiceTests
             .Returns(OwnerUser.Some());
         this.budgetRepository
             .GetById(
-                id: budgetId,
+                id: budget.Id,
                 ct: Arg.Any<CancellationToken>())
             .Returns(budget.Some());
         this.budgetRepository
             .IsMember(
-                budgetId: budgetId,
+                budgetId: budget.Id,
                 userId: OwnerUser.Id,
                 ct: Arg.Any<CancellationToken>())
             .Returns(true);
@@ -567,13 +347,13 @@ public sealed class BudgetServiceTests
         // Act
         await this.sut.SetActiveBudgetForChat(
             telegramChatId: 999L,
-            budgetId: budgetId,
+            budgetId: budget.Id,
             requestingTelegramUserId: 100L);
 
         // Assert
         await this.chatRepository.Received(1).SetActiveBudget(
             chatId: DefaultChat.Id,
-            budgetId: budgetId,
+            budgetId: budget.Id,
             ct: Arg.Any<CancellationToken>());
     }
 
@@ -691,5 +471,87 @@ public sealed class BudgetServiceTests
 
         // Assert
         await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task SetActiveBudgetForChat_ThrowsBudgetTypeMismatchException_WhenPersonalBudgetAssignedToGroupChat()
+    {
+        // Arrange
+        var groupChat = Chat.Create(
+            telegramChatId: 999L,
+            isGroup: true,
+            title: Option.None<string>(),
+            activeBudgetId: Option.None<Guid>());
+        var personalBudget = Budget.CreatePersonal(ownerId: OwnerUser.Id);
+        this.chatRepository
+            .GetByTelegramChatId(
+                telegramChatId: 999L,
+                ct: Arg.Any<CancellationToken>())
+            .Returns(groupChat.Some());
+        this.userRepository
+            .GetByTelegramUserId(
+                telegramUserId: 100L,
+                ct: Arg.Any<CancellationToken>())
+            .Returns(OwnerUser.Some());
+        this.budgetRepository
+            .GetById(
+                id: personalBudget.Id,
+                ct: Arg.Any<CancellationToken>())
+            .Returns(personalBudget.Some());
+        this.budgetRepository
+            .IsMember(
+                budgetId: personalBudget.Id,
+                userId: OwnerUser.Id,
+                ct: Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        // Act
+        var act = () => this.sut.SetActiveBudgetForChat(
+            telegramChatId: 999L,
+            budgetId: personalBudget.Id,
+            requestingTelegramUserId: 100L);
+
+        // Assert
+        await act.Should().ThrowAsync<BudgetTypeMismatchException>();
+    }
+
+    [Fact]
+    public async Task SetActiveBudgetForChat_ThrowsBudgetTypeMismatchException_WhenSharedBudgetAssignedToPrivateChat()
+    {
+        // Arrange
+        var sharedBudget = Budget.Create(
+            ownerId: OwnerUser.Id,
+            name: "Family",
+            currency: "EUR");
+        this.chatRepository
+            .GetByTelegramChatId(
+                telegramChatId: 999L,
+                ct: Arg.Any<CancellationToken>())
+            .Returns(DefaultChat.Some());
+        this.userRepository
+            .GetByTelegramUserId(
+                telegramUserId: 100L,
+                ct: Arg.Any<CancellationToken>())
+            .Returns(OwnerUser.Some());
+        this.budgetRepository
+            .GetById(
+                id: sharedBudget.Id,
+                ct: Arg.Any<CancellationToken>())
+            .Returns(sharedBudget.Some());
+        this.budgetRepository
+            .IsMember(
+                budgetId: sharedBudget.Id,
+                userId: OwnerUser.Id,
+                ct: Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        // Act
+        var act = () => this.sut.SetActiveBudgetForChat(
+            telegramChatId: 999L,
+            budgetId: sharedBudget.Id,
+            requestingTelegramUserId: 100L);
+
+        // Assert
+        await act.Should().ThrowAsync<BudgetTypeMismatchException>();
     }
 }

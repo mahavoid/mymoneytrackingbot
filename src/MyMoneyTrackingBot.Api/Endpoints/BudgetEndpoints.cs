@@ -13,6 +13,22 @@ internal static class BudgetEndpoints
             .WithTags("Budgets")
             .RequireAuthorization();
 
+        group.MapGet("/", async (
+            long requestingTelegramUserId,
+            IBudgetService budgetService,
+            CancellationToken ct) =>
+        {
+            var budgets = await budgetService.GetBudgetsForUser(
+                telegramUserId: requestingTelegramUserId,
+                ct: ct);
+
+            return Results.Ok(budgets.Select(BudgetResponse.From).ToList());
+        })
+        .WithName("GetUserBudgets")
+        .Produces<List<BudgetResponse>>()
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
+        .ProducesProblem(StatusCodes.Status404NotFound);
+
         group.MapPost("/", async (
             CreateBudgetRequest request,
             IBudgetService budgetService,
@@ -56,27 +72,5 @@ internal static class BudgetEndpoints
         .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        group.MapPost("/{id:guid}/members", async (
-            Guid id,
-            AddBudgetMemberRequest request,
-            IBudgetService budgetService,
-            CancellationToken ct) =>
-        {
-            await budgetService.AddMember(
-                budgetId: id,
-                invitedTelegramUserId: request.InvitedTelegramUserId,
-                requestingTelegramUserId: request.RequestingTelegramUserId,
-                ct: ct);
-
-            return Results.NoContent();
-        })
-        .AddEndpointFilter<ValidationFilter<AddBudgetMemberRequest>>()
-        .WithName("AddBudgetMember")
-        .Produces(StatusCodes.Status204NoContent)
-        .ProducesValidationProblem()
-        .ProducesProblem(StatusCodes.Status401Unauthorized)
-        .ProducesProblem(StatusCodes.Status403Forbidden)
-        .ProducesProblem(StatusCodes.Status404NotFound)
-        .ProducesProblem(StatusCodes.Status409Conflict);
     }
 }

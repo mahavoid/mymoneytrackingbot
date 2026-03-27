@@ -143,7 +143,8 @@ public sealed partial class HttpApiClientTests
         var request = new DeletePurchaseByMessageRequest(
             TelegramChatId: 999L,
             ReferencedMessageId: 42L,
-            RequestingTelegramUserId: 100L);
+            RequestingTelegramUserId: 100L,
+            IsAdmin: false);
 
         this.handler.NextResponse = OkJson(new { deletedCount = 2 });
 
@@ -270,32 +271,6 @@ public sealed partial class HttpApiClientTests
         var uri = this.handler.LastRequest!.RequestUri!.PathAndQuery;
         uri.Should().Contain("from=2026-03-01");
         uri.Should().Contain("to=2026-03-31");
-    }
-
-    // -------------------------------------------------------------------------
-    // AddBudgetMember
-    // -------------------------------------------------------------------------
-
-    [Fact]
-    public async Task AddBudgetMember_SendsPostToCorrectEndpointAndCompletesWithoutThrow()
-    {
-        // Arrange
-        var request = new AddBudgetMemberRequest(
-            RequestingTelegramUserId: 100L,
-            InvitedTelegramUserId: 200L);
-
-        this.handler.NextResponse = new HttpResponseMessage(HttpStatusCode.NoContent);
-
-        // Act
-        var act = () => this.sut.AddBudgetMember(
-            budgetId: BudgetId,
-            request: request);
-
-        // Assert
-        await act.Should().NotThrowAsync();
-        this.handler.LastRequest!.Method.Should().Be(HttpMethod.Post);
-        this.handler.LastRequest.RequestUri!.PathAndQuery
-            .Should().Be($"/budgets/{BudgetId}/members");
     }
 
     // -------------------------------------------------------------------------

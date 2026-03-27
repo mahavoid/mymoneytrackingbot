@@ -8,6 +8,7 @@ using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.InsertBudgetMember;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectActiveBudgetForChat;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectBudgetById;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectBudgetMembers;
+using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectBudgetsByUser;
 using MyMoneyTrackingBot.Infrastructure.SqlCommands.Budgets.SelectPersonalBudgetForUser;
 using Optional;
 
@@ -23,6 +24,7 @@ internal sealed class DapperBudgetRepository : IBudgetRepository
     private readonly InsertBudgetMemberSqlCommand insertBudgetMember;
     private readonly SelectBudgetMembersSqlCommand selectBudgetMembers;
     private readonly ExistsBudgetMemberSqlCommand existsBudgetMember;
+    private readonly SelectBudgetsByUserSqlCommand selectBudgetsByUser;
 
     public DapperBudgetRepository(
         DapperUnitOfWork unitOfWork,
@@ -32,7 +34,8 @@ internal sealed class DapperBudgetRepository : IBudgetRepository
         InsertBudgetSqlCommand insertBudget,
         InsertBudgetMemberSqlCommand insertBudgetMember,
         SelectBudgetMembersSqlCommand selectBudgetMembers,
-        ExistsBudgetMemberSqlCommand existsBudgetMember)
+        ExistsBudgetMemberSqlCommand existsBudgetMember,
+        SelectBudgetsByUserSqlCommand selectBudgetsByUser)
     {
         this.unitOfWork = unitOfWork;
         this.selectById = selectById;
@@ -42,6 +45,7 @@ internal sealed class DapperBudgetRepository : IBudgetRepository
         this.insertBudgetMember = insertBudgetMember;
         this.selectBudgetMembers = selectBudgetMembers;
         this.existsBudgetMember = existsBudgetMember;
+        this.selectBudgetsByUser = selectBudgetsByUser;
     }
 
     public async Task<Option<Budget>> GetById(
@@ -100,7 +104,8 @@ internal sealed class DapperBudgetRepository : IBudgetRepository
                 Name: budget.Name,
                 OwnerId: budget.OwnerId,
                 Currency: budget.Currency,
-                CreatedAt: budget.CreatedAt),
+                CreatedAt: budget.CreatedAt,
+                IsPersonal: budget.IsPersonal),
             ct: ct);
 
         return MapToBudget(row: row);
@@ -157,6 +162,21 @@ internal sealed class DapperBudgetRepository : IBudgetRepository
             ct: ct);
     }
 
+    public async Task<IReadOnlyList<Budget>> GetByUser(
+        Guid userId,
+        CancellationToken ct = default)
+    {
+        var rows = await this.selectBudgetsByUser.Execute(
+            unitOfWork: this.unitOfWork,
+            parameters: new SelectBudgetsByUserSqlCommand.Parameters(
+                UserId: userId),
+            ct: ct);
+
+        return rows
+            .Select(row => MapToBudget(row: row))
+            .ToList();
+    }
+
     private static Budget MapToBudget(BudgetRow row)
     {
         return Budget.Reconstitute(
@@ -164,7 +184,8 @@ internal sealed class DapperBudgetRepository : IBudgetRepository
             name: row.Name,
             ownerId: row.OwnerId,
             currency: row.Currency,
-            createdAt: row.CreatedAt);
+            createdAt: row.CreatedAt,
+            isPersonal: row.IsPersonal);
     }
 
     private static BudgetMember MapToBudgetMember(BudgetMemberRow row)

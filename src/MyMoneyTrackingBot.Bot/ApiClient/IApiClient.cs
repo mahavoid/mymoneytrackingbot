@@ -32,13 +32,12 @@ public interface IApiClient
         DateOnly? to = null,
         CancellationToken ct = default);
 
-    Task AddBudgetMember(
-        Guid budgetId,
-        AddBudgetMemberRequest request,
-        CancellationToken ct = default);
-
     Task SetActiveBudget(
         long telegramChatId,
         SetActiveBudgetRequest request,
+        CancellationToken ct = default);
+
+    Task<IReadOnlyList<BudgetResponse>> GetUserBudgets(
+        long telegramUserId,
         CancellationToken ct = default);
 }
