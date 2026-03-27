@@ -200,8 +200,8 @@ internal sealed class BudgetService : IBudgetService
                 id: budgetId,
                 ct: ct);
 
-            budgetOption.Match(
-                some: _ => { },
+            var budget = budgetOption.Match(
+                some: b => b,
                 none: () => throw new BudgetNotFoundException(budgetId));
 
             var isMember = await this.budgetRepository.IsMember(
@@ -212,6 +212,14 @@ internal sealed class BudgetService : IBudgetService
             if (!isMember)
                 throw new ForbiddenException(
                     $"User {requestingTelegramUserId} is not a member of budget {budgetId}.");
+
+            if (chat.IsGroup && budget.IsPersonal)
+                throw new BudgetTypeMismatchException(
+                    $"Personal budget '{budget.Name}' cannot be assigned to a group chat.");
+
+            if (!chat.IsGroup && !budget.IsPersonal)
+                throw new BudgetTypeMismatchException(
+                    $"Shared budget '{budget.Name}' cannot be assigned to a private chat.");
 
             await this.chatRepository.SetActiveBudget(
                 chatId: chat.Id,

@@ -114,7 +114,7 @@ public sealed class StubBudgetRepository(StubDataStore store) : IBudgetRepositor
     public Task<Option<Budget>> GetPersonalBudgetForUser(Guid userId, CancellationToken ct = default)
     {
         var personal = store.Budgets.Values
-            .FirstOrDefault(b => b.OwnerId == userId && b.Name == Budget.DefaultPersonalName);
+            .FirstOrDefault(b => b.OwnerId == userId && b.IsPersonal);
         return Task.FromResult(personal is not null ? personal.Some() : Option.None<Budget>());
     }
 

@@ -104,7 +104,8 @@ internal sealed class DapperBudgetRepository : IBudgetRepository
                 Name: budget.Name,
                 OwnerId: budget.OwnerId,
                 Currency: budget.Currency,
-                CreatedAt: budget.CreatedAt),
+                CreatedAt: budget.CreatedAt,
+                IsPersonal: budget.IsPersonal),
             ct: ct);
 
         return MapToBudget(row: row);
@@ -183,7 +184,8 @@ internal sealed class DapperBudgetRepository : IBudgetRepository
             name: row.Name,
             ownerId: row.OwnerId,
             currency: row.Currency,
-            createdAt: row.CreatedAt);
+            createdAt: row.CreatedAt,
+            isPersonal: row.IsPersonal);
     }
 
     private static BudgetMember MapToBudgetMember(BudgetMemberRow row)

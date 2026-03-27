@@ -10,6 +10,7 @@ public sealed class Budget
     public Guid OwnerId { get; private set; }
     public string Currency { get; private set; } = DefaultCurrency;
     public DateTimeOffset CreatedAt { get; private set; }
+    public bool IsPersonal { get; private set; }
 
     private Budget() { }
 
@@ -37,22 +38,28 @@ public sealed class Budget
             OwnerId = ownerId,
             Name = name.Trim(),
             Currency = currency.Trim().ToUpperInvariant(),
-            CreatedAt = DateTimeOffset.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow,
+            IsPersonal = false
         };
     }
 
-    public static Budget CreatePersonal(Guid ownerId) =>
-        Create(
+    public static Budget CreatePersonal(Guid ownerId)
+    {
+        var budget = Create(
             ownerId: ownerId,
             name: DefaultPersonalName,
             currency: DefaultCurrency);
+        budget.IsPersonal = true;
+        return budget;
+    }
 
     internal static Budget Reconstitute(
         Guid id,
         string name,
         Guid ownerId,
         string currency,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt,
+        bool isPersonal)
     {
         return new Budget
         {
@@ -60,7 +67,8 @@ public sealed class Budget
             Name = name,
             OwnerId = ownerId,
             Currency = currency,
-            CreatedAt = createdAt
+            CreatedAt = createdAt,
+            IsPersonal = isPersonal
         };
     }
 }

@@ -1,7 +1,8 @@
 SELECT id,
        name,
-       owner_id   AS OwnerId,
+       owner_id    AS OwnerId,
        currency,
-       created_at AS CreatedAt
+       created_at  AS CreatedAt,
+       is_personal AS IsPersonal
   FROM budgets
  WHERE id = @Id;

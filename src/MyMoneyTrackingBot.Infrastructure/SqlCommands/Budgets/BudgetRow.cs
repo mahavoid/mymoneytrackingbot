@@ -5,4 +5,5 @@ internal sealed record BudgetRow(
     string Name,
     Guid OwnerId,
     string Currency,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    bool IsPersonal);

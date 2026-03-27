@@ -348,13 +348,13 @@
 
 ### 5.1 Shared / Family Budgets
 
-- [x] `BudgetService.AddMember` — check caller is budget owner; create stub `User` if invited user has never interacted _(already implemented)_
-- [x] `POST /budgets/{id}/members` endpoint wired end-to-end _(already implemented)_
+- [x] Auto-enroll users as budget contributors on first purchase in a chat (`EnsureBudgetMember` in `PurchaseService`)
 - [x] `BudgetService.SetActiveBudgetForChat` — per-chat budget selection _(already implemented)_
 - [x] `PUT /chats/{telegramChatId}/active-budget` endpoint wired end-to-end _(already implemented)_
-- [ ] Bot: `/invite` command — prompt user to share contact; handle `contact` update type; call `AddMember`
-- [ ] Bot: `/setbudget` command — list user's budgets; let user pick active one per chat (store mapping in a `chat_budgets` table or in-memory with TTL)
-- [ ] Tests for multi-contributor purchase recording and deletion permissions
+- [x] `GET /budgets?requestingTelegramUserId=` endpoint — list all budgets for a user
+- [x] Bot: `/setbudget` command — list user's budgets; let user pick active one per chat via inline keyboard
+- [x] Delete permission: purchase author OR group chat admin (checked via Telegram `GetChatMember`)
+- [x] Tests for multi-contributor purchase recording and deletion permissions
 
 ### 5.2 Summary & Reporting Commands
 

@@ -120,6 +120,14 @@ public sealed partial class UpdateHandler
                 text: "⚠️ Budget not found.",
                 cancellationToken: ct);
         }
+        catch (ApiException ex) when (ex.StatusCode == 422)
+        {
+            await this.botClient.EditMessageText(
+                chatId: message.Chat.Id,
+                messageId: message.MessageId,
+                text: "⚠️ This budget type doesn't match the chat type.",
+                cancellationToken: ct);
+        }
         catch (Exception ex)
         {
             this.logger.LogError(
