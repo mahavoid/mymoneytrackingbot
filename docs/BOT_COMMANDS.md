@@ -11,6 +11,7 @@ This document describes every command and message pattern the bot understands, t
    - [/start](#start)
    - [/delete](#delete)
    - [/setbudget](#setbudget)
+   - [/setcurrency](#setcurrency)
 3. [Non-MVP Commands (Phase 5)](#non-mvp-commands-phase-5)
    - [/summary](#summary)
    - [/export](#export)
@@ -29,6 +30,8 @@ Purchases are recorded by sending a **plain text message** — no command prefix
 ```
 <amount> <label>
 <amount> <label> # <comment>
+<amount> <CURRENCY> <label>
+<amount> <CURRENCY> <label> # <comment>
 # <anything>                   ← comment-only line, never saved
 
 <amount> <label>
@@ -36,21 +39,25 @@ Purchases are recorded by sending a **plain text message** — no command prefix
 <amount> <label>
 ```
 
+An optional **currency token** — exactly three uppercase letters (e.g. `RUB`, `USD`, `GBP`) — may appear immediately after the amount. When present it overrides both the user's default currency and the budget's currency for that line only.
+
 Each line in a message is processed independently. The optional `# <comment>` suffix attaches a free-text note to a purchase — **stored as-is but never used for categorization**. A line that begins with `#` (with no amount before it) is a **comment-only line** and is entirely ignored by the bot — nothing is saved and no reply is sent for that line.
 
 #### Single-purchase patterns
 
-| Pattern | Example input | Parsed amount | Parsed label | Parsed comment |
-|---|---|---|---|---|
-| Integer amount | `500 groceries` | `500.00` | `groceries` | _(none)_ |
-| Decimal amount (dot) | `12.50 coffee` | `12.50` | `coffee` | _(none)_ |
-| Decimal amount (comma) | `12,50 coffee` | `12.50` | `coffee` | _(none)_ |
-| Thousands separator | `1,000 taxi` | `1000.00` | `taxi` | _(none)_ |
-| Multi-word label | `85 phone bill` | `85.00` | `phone bill` | _(none)_ |
-| Cyrillic label | `300 продукты` | `300.00` | `продукты` | _(none)_ |
-| With comment | `500 groceries # weekly shop at lidl` | `500.00` | `groceries` | `weekly shop at lidl` |
-| Multi-word label + comment | `85 phone bill # march invoice` | `85.00` | `phone bill` | `march invoice` |
-| Cyrillic + comment | `300 продукты # пятёрочка` | `300.00` | `продукты` | `пятёрочка` |
+| Pattern | Example input | Parsed amount | Parsed currency | Parsed label | Parsed comment |
+|---|---|---|---|---|---|
+| Integer amount | `500 groceries` | `500.00` | _(none)_ | `groceries` | _(none)_ |
+| Decimal amount (dot) | `12.50 coffee` | `12.50` | _(none)_ | `coffee` | _(none)_ |
+| Decimal amount (comma) | `12,50 coffee` | `12.50` | _(none)_ | `coffee` | _(none)_ |
+| Thousands separator | `1,000 taxi` | `1000.00` | _(none)_ | `taxi` | _(none)_ |
+| With currency token | `500 RUB groceries` | `500.00` | `RUB` | `groceries` | _(none)_ |
+| Currency + comment | `500 RUB groceries # lidl` | `500.00` | `RUB` | `groceries` | `lidl` |
+| Multi-word label | `85 phone bill` | `85.00` | _(none)_ | `phone bill` | _(none)_ |
+| Cyrillic label | `300 продукты` | `300.00` | _(none)_ | `продукты` | _(none)_ |
+| With comment | `500 groceries # weekly shop at lidl` | `500.00` | _(none)_ | `groceries` | `weekly shop at lidl` |
+| Multi-word label + comment | `85 phone bill # march invoice` | `85.00` | _(none)_ | `phone bill` | `march invoice` |
+| Cyrillic + comment | `300 продукты # пятёрочка` | `300.00` | _(none)_ | `продукты` | `пятёрочка` |
 
 #### Multi-purchase message
 
@@ -75,7 +82,8 @@ A line (or an entire message) that **starts with `#`** is treated as a formattin
 This is useful for leaving context notes in a group chat without triggering the bot.
 
 > **Rules:**
-> - The amount must come **first** on its line, followed by at least one space, then the label.
+> - The amount must come **first** on its line, followed by at least one space, then optionally a currency token, then the label.
+> - **Currency token:** the word immediately after the amount is treated as a currency code if it matches `^[A-Z]{3}$` (exactly three uppercase ASCII letters). If it matches, it is consumed as the currency and the remainder of the line (before any `#`) becomes the label. If it does not match, the full post-amount text (before `#`) is the label and no currency is parsed.
 > - **Comma disambiguation:** a comma is treated as a **thousands separator** if it is followed by exactly three digits (e.g. `1,000` → `1000.00`, `12,500` → `12500.00`). Otherwise it is treated as a **decimal separator** (e.g. `12,50` → `12.50`). Both rules cannot match simultaneously, so there is no ambiguity.
 > - The comment separator is ` # ` (space, hash, space). Everything after it to the end of the line is the comment.
 > - A line that **starts with `#`** (no amount before it) is a comment-only line and is fully ignored.
@@ -86,7 +94,7 @@ This is useful for leaving context notes in a group chat without triggering the 
 
 ### Confirmation Reply
 
-Single purchase, no comment:
+Single purchase, no comment, no conversion:
 ```
 ✅ 500.00 — groceries (Food)
 ```
@@ -96,16 +104,31 @@ Single purchase, with comment:
 ✅ 500.00 — groceries (Food) · weekly shop at lidl
 ```
 
+Single purchase, with currency conversion (original amount shown in brackets):
+```
+✅ 500.00 RUB (5.50 EUR) — groceries (Food)
+```
+
+Single purchase, with currency conversion and comment:
+```
+✅ 500.00 RUB (5.50 EUR) — groceries (Food) · weekly shop at lidl
+```
+
 Multiple purchases (one line per recorded item):
 ```
-✅ 500.00 — groceries (Food) · lidl
+✅ 500.00 RUB (5.50 EUR) — groceries (Food) · lidl
 ✅ 12.50 — coffee (Food)
 ✅ 85.00 — phone bill (Utilities) · march invoice
 ```
 
-Format per line: `✅ {amount} — {label} ({categoryName})[ · {comment}]`
+Format per line: `✅ {originalAmount} {originalCurrency} ({convertedAmount} {budgetCurrency}) — {label} ({categoryName})[ · {comment}]`
 
-- `amount` — two decimal places in the budget's currency
+When no conversion occurred: `✅ {amount} — {label} ({categoryName})[ · {comment}]`
+
+- `originalAmount` — the amount as the user entered it; shown only when conversion occurred
+- `originalCurrency` — the user's input currency; shown only when conversion occurred
+- `convertedAmount` — the amount stored in the budget's currency; shown in brackets when conversion occurred; shown alone (no brackets) when there was no conversion
+- `budgetCurrency` — the budget's ISO 4217 code; shown in brackets when conversion occurred; omitted when there was no conversion
 - `label` — the text before the `#` separator, trimmed
 - `categoryName` — resolved by `KeywordCategorizationService`; falls back to `Other`
 - `comment` — the text after the `#` separator; omitted from the reply when absent
@@ -276,6 +299,49 @@ Which budget should be active for this chat?
 
 ---
 
+### `/setcurrency`
+
+**Available in:** private chat, group chat
+**Phase:** MVP (currency conversion feature)
+
+Sets the user's default currency for purchase recording. Once set, any purchase message that does not include an explicit currency token will be treated as being in this currency and automatically converted to the budget's base currency.
+
+**Usage:**
+```
+/setcurrency RUB
+/setcurrency USD
+/setcurrency EUR
+```
+
+**Success reply:**
+```
+✅ Default currency set to RUB.
+```
+
+**Failure replies:**
+
+| Situation | Reply |
+|---|---|
+| Missing or invalid currency code (not 3 uppercase letters) | `⚠️ Usage: /setcurrency <CURRENCY> (e.g. /setcurrency RUB)` |
+| Unsupported currency code (not recognised by the exchange rate API) | `⚠️ Unsupported currency: XYZ. Please provide a valid ISO 4217 currency code.` |
+| API or server error | `❌ Something went wrong. Please try again later.` |
+
+**Currency resolution order for purchases:**
+1. Currency token in the message (e.g. `500 RUB groceries`) — highest priority
+2. User's default currency (set via `/setcurrency`) — used when no token in the message
+3. Budget's base currency — used when neither of the above is present; no conversion performed
+
+**Sequence:**
+1. Bot detects `/setcurrency <CODE>`
+2. Validates that `<CODE>` matches `^[A-Z]{3}$`; replies with usage error if not
+3. Calls `PUT /users/{telegramUserId}/default-currency` with `{ currency: "<CODE>" }`
+4. On `204` → replies with success message
+5. On `404` → user not found (shouldn't occur in normal flow)
+6. On `422` → unsupported currency code; replies with unsupported-currency error
+7. On other error → replies with generic error
+
+---
+
 ## Non-MVP Commands (Phase 5)
 
 The following commands are not yet implemented. They are listed here as a forward-looking specification for Phase 5.
@@ -351,6 +417,7 @@ CSV columns: `date`, `amount`, `currency`, `label`, `category`, `recorded_by`
 | `message` — `/delete` command with `reply_to_message` | Any chat | Delete purchase via `DELETE /purchases/by-message` |
 | `message` — `/delete` command **without** `reply_to_message` | Any chat | Reply with usage hint |
 | `message` — `/setbudget` command | Any chat | Fetch user's budgets via `GET /budgets`; present inline keyboard |
+| `message` — `/setcurrency <CODE>` command | Any chat | Call `PUT /users/{telegramUserId}/default-currency`; reply with success or error |
 | `message` — any message from any chat | Any chat | Call `POST /users/ensure` (with `personalChatId` when from a private chat) to ensure the user record exists |
 | `callback_query` — `setbudget:<budgetId>` | Any chat | Call `PUT /chats/{telegramChatId}/active-budget`; edit the keyboard message with result |
 | All other update types | — | Silently ignored; no reply sent |
@@ -378,6 +445,7 @@ The following commands should be registered with [@BotFather](https://t.me/BotFa
 start - Get started and learn how to use the bot
 delete - Delete a purchase (reply to its message)
 setbudget - Switch the active budget for this chat
+setcurrency - Set your default currency (e.g. /setcurrency RUB)
 ```
 
 **Full command list (register after Phase 5):**
@@ -385,6 +453,7 @@ setbudget - Switch the active budget for this chat
 start - Get started and learn how to use the bot
 delete - Delete a purchase (reply to its message)
 setbudget - Switch the active budget for this chat
+setcurrency - Set your default currency (e.g. /setcurrency RUB)
 summary - Show spending summary for the current month
 export - Export purchases as a CSV file
 ```

@@ -15,6 +15,7 @@ All configuration follows the standard **ASP.NET Core configuration model**: val
    - [DatabaseOptions](#databaseoptions)
    - [ApiOptions](#apioptions)
    - [CategorizationOptions](#categorizationoptions)
+   - [ExchangeRateApiOptions](#exchangerateapioptions)
    - [Serilog (API)](#serilog-api)
 4. [Full `appsettings.json` Templates](#full-appssettingsjson-templates)
    - [Bot — `appsettings.json`](#bot--appssettingsjson)
@@ -155,6 +156,26 @@ Categorization__UseAiCategorization=false
 
 ---
 
+### ExchangeRateApiOptions
+
+Bound to the `"ExchangeRateApi"` section. Configures the external currency exchange rate API used for the currency conversion feature (`/setcurrency` and inline currency tokens in purchase messages).
+
+| Key | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `ExchangeRateApi:ApiKey` | `string` | **Yes** (when currency conversion is used) | — | API key for the [Exchange Rate API](https://www.exchangerate-api.com/). Required to fetch live exchange rates. **Secret — never commit.** |
+
+**Environment variable examples:**
+```
+ExchangeRateApi__ApiKey=your-exchange-rate-api-key
+```
+
+**Notes:**
+- Rates are fetched on demand and cached in the `exchange_rate_cache` database table for 12 hours.
+- EUR is used as the internal base currency. Cross-rates between arbitrary pairs are derived without additional API calls.
+- If the API key is missing or invalid, calls to `/setcurrency` and purchase messages with a currency token will fail with a 422 error.
+
+---
+
 ### Serilog (API)
 
 Same structure as the Bot's Serilog section. The API additionally enriches logs with `BudgetId` from the request scope.
@@ -263,6 +284,9 @@ These files are safe to commit. All secret fields show `""` as a placeholder —
     "OpenAiModel": "gpt-4o-mini",
     "OpenAiTimeoutSeconds": 10
   },
+  "ExchangeRateApi": {
+    "ApiKey": ""
+  },
   "Serilog": {
     "MinimumLevel": {
       "Default": "Information",
@@ -357,6 +381,7 @@ Complete list of all environment variables that must be set for a production dep
 | `Database__MigrateOnStartup` | No | `true` | Apply DbUp migrations at startup |
 | `Categorization__UseAiCategorization` | No | `false` | `false` = keyword-based; `true` = OpenAI (Phase 5) |
 | `Categorization__OpenAiApiKey` | **Yes** | `sk-...` | OpenAI API key (only when `UseAiCategorization=true`) |
+| `ExchangeRateApi__ApiKey` | **Yes** | `your-key` | Exchange Rate API key for currency conversion |
 
 ### PostgreSQL (`postgres`)
 
@@ -398,6 +423,7 @@ services:
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=mymoneytrackingbot;Username=app;Password=${POSTGRES_PASSWORD}
       Api__ApiKey: ${API_KEY}
       Database__MigrateOnStartup: "true"
+      ExchangeRateApi__ApiKey: ${EXCHANGE_RATE_API_KEY}
     volumes:
       - ./logs/api:/app/logs
     depends_on:
@@ -429,6 +455,7 @@ volumes:
 BOT_TOKEN=123456789:AABBccDDeeFFggHHiiJJkkLLmmNNoo
 API_KEY=super-secret-api-key
 POSTGRES_PASSWORD=secret
+EXCHANGE_RATE_API_KEY=your-exchange-rate-api-key
 ```
 
 ---
@@ -469,3 +496,4 @@ dotnet user-secrets remove "Bot:Token"
 | `Api:ApiKey` / `ApiClient:ApiKey` | Generate a new random string (e.g. `openssl rand -hex 32`), update `Api__ApiKey` on the API and `ApiClient__ApiKey` on the bot **simultaneously** (brief downtime or rolling restart required). |
 | `ConnectionStrings:Postgres` (password) | Rotate the PostgreSQL user password, update `POSTGRES_PASSWORD` and `ConnectionStrings__Postgres` on the API, restart the API container. |
 | `Categorization:OpenAiApiKey` | Revoke in the OpenAI dashboard, generate a new key, update `Categorization__OpenAiApiKey` on the API. |
+| `ExchangeRateApi:ApiKey` | Revoke in the Exchange Rate API dashboard, generate a new key, update `ExchangeRateApi__ApiKey` on the API. Cached rates already in the database are unaffected; only new external fetch calls will use the new key. |

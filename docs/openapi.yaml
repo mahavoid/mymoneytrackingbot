@@ -22,6 +22,38 @@ paths:
   # -------------------------------------------------------------------------
   # Users
   # -------------------------------------------------------------------------
+  /users/{telegramUserId}/default-currency:
+    put:
+      operationId: setUserDefaultCurrency
+      summary: Set a user's default currency
+      description: >
+        Sets the default currency for the specified user. Once set, purchase
+        messages without an explicit currency token are treated as being in
+        this currency and automatically converted to the budget's base
+        currency. Triggered by the `/setcurrency` bot command.
+      tags: [Users]
+      parameters:
+        - $ref: '#/components/parameters/TelegramUserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetUserDefaultCurrencyRequest'
+            example:
+              currency: "RUB"
+      responses:
+        '204':
+          description: Default currency updated
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
   /users/ensure:
     post:
       operationId: ensureUser
@@ -98,6 +130,16 @@ paths:
                   label: "groceries"
                   comment: "weekly shop at lidl"
                   telegramMessageId: 42
+              with_currency:
+                summary: Purchase with currency conversion (500 RUB → EUR)
+                value:
+                  telegramUserId: 123456789
+                  telegramChatId: 987654321
+                  isGroup: false
+                  amount: 500.00
+                  label: "groceries"
+                  currency: "RUB"
+                  telegramMessageId: 43
       responses:
         '201':
           description: Purchase recorded
@@ -376,6 +418,15 @@ components:
         format: int64
       description: Telegram chat ID (negative for groups/supergroups, positive for private chats)
 
+    TelegramUserId:
+      name: telegramUserId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+      description: Telegram user ID
+
   # -------------------------------------------------------------------------
   # Request schemas
   # -------------------------------------------------------------------------
@@ -447,6 +498,17 @@ components:
             Optional free-text note attached to the purchase.
             This is the text after the ` # ` separator in the original message.
             Not used for categorization. Omit or set to null if the user provided no comment.
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          nullable: true
+          description: >
+            Optional ISO 4217 currency code parsed from the purchase message
+            (e.g. `RUB` from `500 RUB groceries`). When present and different
+            from the budget's base currency, the amount is converted and the
+            original values are preserved in the response's `originalAmount`
+            and `originalCurrency` fields. Omit or set to null when no currency
+            token was present in the message.
         telegramMessageId:
           type: integer
           format: int64
@@ -503,6 +565,15 @@ components:
           pattern: '^[A-Z]{3}$'
           description: ISO 4217 currency code (e.g. USD, EUR, GBP)
 
+    SetUserDefaultCurrencyRequest:
+      type: object
+      required: [currency]
+      properties:
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          description: ISO 4217 currency code to set as the user's default (e.g. RUB, USD)
+
     SetActiveBudgetRequest:
       type: object
       required: [budgetId, requestingTelegramUserId]
@@ -541,6 +612,12 @@ components:
         createdAt:
           type: string
           format: date-time
+        defaultCurrency:
+          type: string
+          nullable: true
+          description: >
+            ISO 4217 code of the user's preferred currency for purchase recording.
+            Null until set via /setcurrency.
 
     PurchaseDto:
       type: object
@@ -584,6 +661,20 @@ components:
         createdAt:
           type: string
           format: date-time
+        originalAmount:
+          type: number
+          format: double
+          nullable: true
+          description: >
+            The amount as entered by the user in their original currency.
+            Null when no currency conversion occurred (i.e. the purchase
+            currency matched the budget currency, or no currency was specified).
+        originalCurrency:
+          type: string
+          nullable: true
+          description: >
+            ISO 4217 code of the currency the user specified.
+            Null when no conversion occurred. Always set together with originalAmount.
 
     BudgetDto:
       type: object
@@ -721,7 +812,7 @@ components:
 # ---------------------------------------------------------------------------
 tags:
   - name: Users
-    description: User upsert operations
+    description: User management — upsert and preferences
   - name: Purchases
     description: Recording and deleting purchases
   - name: Budgets
