@@ -484,6 +484,179 @@ public sealed class PurchaseServiceTests
         await act.Should().ThrowAsync<PurchaseNotFoundException>();
     }
 
+    // ── Currency conversion ───────────────────────────────────────────────
+
+    [Fact]
+    public async Task RecordPurchase_NoCurrencyAndNoUserDefault_StoresInBudgetCurrencyWithNoOriginalFields()
+    {
+        // Arrange — DefaultUser has no DefaultCurrency; DefaultBudget is EUR
+        // currency: None, user default: None → effectiveCurrency = EUR = budget.Currency → no conversion
+
+        // Act
+        var result = await this.sut.RecordPurchase(
+            telegramUserId: 100L,
+            telegramChatId: 999L,
+            isGroup: false,
+            chatTitle: Option.None<string>(),
+            amount: 500m,
+            label: "groceries",
+            comment: Option.None<string>(),
+            currency: Option.None<string>(),
+            telegramMessageId: 42L);
+
+        // Assert
+        result.Amount.Should().Be(500m);
+        result.Currency.Should().Be("EUR");
+        result.OriginalAmount.Should().Be(Option.None<decimal>());
+        result.OriginalCurrency.Should().Be(Option.None<string>());
+        await this.currencyConverter.DidNotReceive().Convert(
+            amount: Arg.Any<decimal>(),
+            fromCurrency: Arg.Any<string>(),
+            toCurrency: Arg.Any<string>(),
+            ct: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordPurchase_MessageCurrencyEqualsBudgetCurrency_NoConversionAndNoOriginalFields()
+    {
+        // Arrange — message currency matches budget currency → no conversion
+
+        // Act
+        var result = await this.sut.RecordPurchase(
+            telegramUserId: 100L,
+            telegramChatId: 999L,
+            isGroup: false,
+            chatTitle: Option.None<string>(),
+            amount: 500m,
+            label: "groceries",
+            comment: Option.None<string>(),
+            currency: "EUR".Some(),
+            telegramMessageId: 42L);
+
+        // Assert
+        result.Amount.Should().Be(500m);
+        result.Currency.Should().Be("EUR");
+        result.OriginalAmount.Should().Be(Option.None<decimal>());
+        result.OriginalCurrency.Should().Be(Option.None<string>());
+        await this.currencyConverter.DidNotReceive().Convert(
+            amount: Arg.Any<decimal>(),
+            fromCurrency: Arg.Any<string>(),
+            toCurrency: Arg.Any<string>(),
+            ct: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordPurchase_MessageCurrencyDifferentFromBudgetCurrency_ConvertsAndSetsOriginalFields()
+    {
+        // Arrange
+        this.currencyConverter
+            .Convert(
+                amount: 500m,
+                fromCurrency: "RUB",
+                toCurrency: "EUR",
+                ct: Arg.Any<CancellationToken>())
+            .Returns(5.50m);
+
+        // Act
+        var result = await this.sut.RecordPurchase(
+            telegramUserId: 100L,
+            telegramChatId: 999L,
+            isGroup: false,
+            chatTitle: Option.None<string>(),
+            amount: 500m,
+            label: "groceries",
+            comment: Option.None<string>(),
+            currency: "RUB".Some(),
+            telegramMessageId: 42L);
+
+        // Assert
+        result.Amount.Should().Be(5.50m);
+        result.Currency.Should().Be("EUR");
+        result.OriginalAmount.Should().Be(500m.Some());
+        result.OriginalCurrency.Should().Be("RUB".Some());
+        await this.currencyConverter.Received(1).Convert(
+            amount: 500m,
+            fromCurrency: "RUB",
+            toCurrency: "EUR",
+            ct: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordPurchase_NoMessageCurrencyButUserDefaultDifferentFromBudget_ConvertsUsingUserDefault()
+    {
+        // Arrange
+        var userWithDefault = User.Reconstitute(
+            id: DefaultUser.Id,
+            telegramUserId: 100L,
+            telegramUsername: null,
+            personalChatId: null,
+            createdAt: DefaultUser.CreatedAt,
+            defaultCurrency: "RUB");
+        this.userRepository
+            .GetByTelegramUserId(
+                telegramUserId: 100L,
+                ct: Arg.Any<CancellationToken>())
+            .Returns(userWithDefault.Some());
+        this.currencyConverter
+            .Convert(
+                amount: 500m,
+                fromCurrency: "RUB",
+                toCurrency: "EUR",
+                ct: Arg.Any<CancellationToken>())
+            .Returns(5.50m);
+
+        // Act
+        var result = await this.sut.RecordPurchase(
+            telegramUserId: 100L,
+            telegramChatId: 999L,
+            isGroup: false,
+            chatTitle: Option.None<string>(),
+            amount: 500m,
+            label: "groceries",
+            comment: Option.None<string>(),
+            currency: Option.None<string>(),
+            telegramMessageId: 42L);
+
+        // Assert
+        result.Amount.Should().Be(5.50m);
+        result.OriginalAmount.Should().Be(500m.Some());
+        result.OriginalCurrency.Should().Be("RUB".Some());
+        await this.currencyConverter.Received(1).Convert(
+            amount: 500m,
+            fromCurrency: "RUB",
+            toCurrency: "EUR",
+            ct: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordPurchase_UnsupportedCurrency_PropagatesUnsupportedCurrencyException()
+    {
+        // Arrange
+        this.currencyConverter
+            .Convert(
+                amount: Arg.Any<decimal>(),
+                fromCurrency: "XYZ",
+                toCurrency: Arg.Any<string>(),
+                ct: Arg.Any<CancellationToken>())
+            .ThrowsAsync(new UnsupportedCurrencyException("XYZ"));
+
+        // Act
+        var act = () => this.sut.RecordPurchase(
+            telegramUserId: 100L,
+            telegramChatId: 999L,
+            isGroup: false,
+            chatTitle: Option.None<string>(),
+            amount: 500m,
+            label: "groceries",
+            comment: Option.None<string>(),
+            currency: "XYZ".Some(),
+            telegramMessageId: 42L);
+
+        // Assert
+        await act.Should().ThrowAsync<UnsupportedCurrencyException>()
+            .Where(ex => ex.Currency == "XYZ");
+    }
+
     private static Purchase BuildPurchase(Guid userId, Guid chatId, Guid budgetId) =>
         Purchase.Create(
             budgetId: budgetId,

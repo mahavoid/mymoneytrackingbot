@@ -126,21 +126,21 @@ Cross-rate formula: `amount × (rate[EUR→to] / rate[EUR→from])`. Special cas
 
 ## Phase 7 — Stubs
 
-- [ ] `StubUserRepository` — update `Upsert` to preserve existing `DefaultCurrency`; add `SetDefaultCurrency` implementation
-- [ ] `StubCurrencyConverter` (new class) — configurable rate dictionary for tests; returns `amount` unchanged for same currency; throws `UnsupportedCurrencyException` for explicitly unsupported codes
-- [ ] `StubExchangeRateCacheRepository` (new class) — in-memory `IExchangeRateCacheRepository` backed by a dictionary keyed on `(BaseCurrency, TargetCurrency)`
+- [x] `StubUserRepository` — update `Upsert` to preserve existing `DefaultCurrency`; add `SetDefaultCurrency` implementation
+- [x] `StubCurrencyConverter` (new class) — configurable rate dictionary for tests; returns `amount` unchanged for same currency; throws `UnsupportedCurrencyException` for explicitly unsupported codes
+- [x] `StubExchangeRateCacheRepository` (new class) — in-memory `IExchangeRateCacheRepository` backed by a dictionary keyed on `(BaseCurrency, TargetCurrency)`
 
 ---
 
 ## Phase 8 — Tests
 
-- [ ] `PurchaseServiceTests.cs` — add cases:
+- [x] `PurchaseServiceTests.cs` — add cases:
   - No currency, no user default → stored in budget currency, no original fields
   - Message currency == budget currency → no conversion, no original fields
   - Message currency ≠ budget currency → `Convert` called, original fields set
   - No message currency, user default ≠ budget currency → user default triggers conversion
   - Unsupported currency → `UnsupportedCurrencyException` propagated
-- [ ] `UserServiceTests.cs` — add cases:
+- [x] `UserServiceTests.cs` — add cases:
   - `SetDefaultCurrency` happy path → `DefaultCurrency` updated in returned DTO
   - `SetDefaultCurrency` with invalid code → validation exception
 
