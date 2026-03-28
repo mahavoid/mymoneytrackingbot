@@ -265,6 +265,15 @@ jobs:
           source: docker-compose.release.yml
           target: /opt/mymoneytrackingbot/
 
+      # Required GitHub Actions secrets for this job:
+      #   BOT_TOKEN              — Telegram bot token (from BotFather)
+      #   API_KEY                — Pre-shared API key (bot ↔ API)
+      #   POSTGRES_PASSWORD      — PostgreSQL user password
+      #   EXCHANGE_RATE_API_KEY  — Exchange Rate API key (currency conversion feature)
+      #   DEPLOY_HOST            — SSH host of the production server
+      #   DEPLOY_USER            — SSH user on the production server
+      #   DEPLOY_SSH_KEY         — Private SSH key for deployment
+      #   DEPLOY_SSH_PASSPHRASE  — Passphrase for the SSH key (if set)
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -282,6 +291,7 @@ jobs:
             BOT_TOKEN=${{ secrets.BOT_TOKEN }}
             API_KEY=${{ secrets.API_KEY }}
             POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
+            EXCHANGE_RATE_API_KEY=${{ secrets.EXCHANGE_RATE_API_KEY }}
             IMAGE_TAG=release_latest
             EOF
             chmod 600 .env

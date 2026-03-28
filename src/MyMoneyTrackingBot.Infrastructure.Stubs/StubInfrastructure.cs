@@ -1,5 +1,6 @@
 using Optional;
 using MyMoneyTrackingBot.Application.Abstractions;
+using MyMoneyTrackingBot.Application.Exceptions;
 using MyMoneyTrackingBot.Domain.Entities;
 using MyMoneyTrackingBot.Domain.Repositories;
 using MyMoneyTrackingBot.Domain.ValueObjects;
@@ -58,6 +59,25 @@ public sealed class StubUserRepository(StubDataStore store) : IUserRepository
         }
 
         return Task.FromResult(user);
+    }
+
+    public Task SetDefaultCurrency(
+        long telegramUserId,
+        string currency,
+        CancellationToken ct = default)
+    {
+        if (store.Users.TryGetValue(telegramUserId, out var existing))
+        {
+            store.Users[telegramUserId] = User.Reconstitute(
+                id: existing.Id,
+                telegramUserId: existing.TelegramUserId,
+                telegramUsername: existing.TelegramUsername.Match(some: v => (string?)v, none: () => null),
+                personalChatId: existing.PersonalChatId.Match(some: v => (long?)v, none: () => null),
+                createdAt: existing.CreatedAt,
+                defaultCurrency: currency);
+        }
+
+        return Task.CompletedTask;
     }
 }
 
@@ -216,5 +236,61 @@ public sealed class StubPurchaseCategorizationService(StubDataStore store) : IPu
         var lower = label.ToLowerInvariant();
         var matched = store.SystemCategories.FirstOrDefault(c => c.Keywords.Any(lower.Contains));
         return Task.FromResult(matched ?? store.OtherCategory);
+    }
+}
+
+public sealed class StubCurrencyConverter : ICurrencyConverter
+{
+    private readonly Dictionary<(string From, string To), decimal> rates = new();
+    private readonly HashSet<string> unsupportedCurrencies = new();
+
+    public void SetRate(string from, string to, decimal rate) =>
+        this.rates[(from, to)] = rate;
+
+    public void MarkUnsupported(string currency) =>
+        this.unsupportedCurrencies.Add(currency);
+
+    public Task<decimal> Convert(
+        decimal amount,
+        string fromCurrency,
+        string toCurrency,
+        CancellationToken ct = default)
+    {
+        if (this.unsupportedCurrencies.Contains(fromCurrency))
+            throw new UnsupportedCurrencyException(fromCurrency);
+
+        if (this.unsupportedCurrencies.Contains(toCurrency))
+            throw new UnsupportedCurrencyException(toCurrency);
+
+        if (fromCurrency == toCurrency)
+            return Task.FromResult(amount);
+
+        if (this.rates.TryGetValue((fromCurrency, toCurrency), out var rate))
+            return Task.FromResult(amount * rate);
+
+        throw new InvalidOperationException(
+            $"No rate configured in StubCurrencyConverter for {fromCurrency} → {toCurrency}.");
+    }
+}
+
+public sealed class StubExchangeRateCacheRepository : IExchangeRateCacheRepository
+{
+    private readonly Dictionary<(string BaseCurrency, string TargetCurrency), ExchangeRateCacheEntry> cache = new();
+
+    public Task<ExchangeRateCacheEntry?> GetRate(
+        string baseCurrency,
+        string targetCurrency,
+        CancellationToken ct = default)
+    {
+        this.cache.TryGetValue((baseCurrency, targetCurrency), out var entry);
+        return Task.FromResult(entry);
+    }
+
+    public Task Insert(
+        ExchangeRateCacheEntry entry,
+        CancellationToken ct = default)
+    {
+        this.cache[(entry.BaseCurrency, entry.TargetCurrency)] = entry;
+        return Task.CompletedTask;
     }
 }

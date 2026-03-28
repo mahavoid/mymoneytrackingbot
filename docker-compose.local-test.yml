@@ -30,6 +30,7 @@ services:
       Api__ApiKey: "${API_KEY:-local-dev-api-key}"
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mymoneytrackingbot;Username=app;Password=${POSTGRES_PASSWORD:-dev_password}"
       Database__MigrateOnStartup: "true"
+      ExchangeRateApi__ApiKey: "${EXCHANGE_RATE_API_KEY:-}"
     volumes:
       - ./logs/api:/app/logs
     depends_on:

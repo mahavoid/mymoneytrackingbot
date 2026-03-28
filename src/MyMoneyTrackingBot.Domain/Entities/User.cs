@@ -8,6 +8,7 @@ public sealed class User
     public long TelegramUserId { get; private set; }
     public Option<string> TelegramUsername { get; private set; }
     public Option<long> PersonalChatId { get; private set; }
+    public Option<string> DefaultCurrency { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
     private User() { }
@@ -28,6 +29,7 @@ public sealed class User
             TelegramUserId = telegramUserId,
             TelegramUsername = telegramUsername,
             PersonalChatId = personalChatId,
+            DefaultCurrency = Option.None<string>(),
             CreatedAt = DateTimeOffset.UtcNow
         };
     }
@@ -37,7 +39,8 @@ public sealed class User
         long telegramUserId,
         string? telegramUsername,
         long? personalChatId,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt,
+        string? defaultCurrency = null)
     {
         return new User
         {
@@ -49,6 +52,9 @@ public sealed class User
             PersonalChatId = personalChatId.HasValue
                 ? personalChatId.Value.Some()
                 : Option.None<long>(),
+            DefaultCurrency = defaultCurrency is not null
+                ? defaultCurrency.Some()
+                : Option.None<string>(),
             CreatedAt = createdAt
         };
     }

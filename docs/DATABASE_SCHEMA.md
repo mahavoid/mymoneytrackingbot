@@ -16,6 +16,7 @@
    - [budget_members](#budget_members)
    - [categories](#categories)
    - [purchases](#purchases)
+   - [exchange_rate_cache](#exchange_rate_cache)
 3. [Indexes](#indexes)
 4. [Constraints Summary](#constraints-summary)
 5. [Seed Data](#seed-data)
@@ -60,7 +61,8 @@ CREATE TABLE users (
     telegram_user_id   BIGINT      UNIQUE NOT NULL,
     telegram_username  TEXT,
     personal_chat_id   BIGINT      UNIQUE,
-    created_at         TIMESTAMPTZ NOT NULL
+    created_at         TIMESTAMPTZ NOT NULL,
+    default_currency   CHAR(3)
 );
 ```
 
@@ -71,6 +73,7 @@ CREATE TABLE users (
 | `telegram_username` | `TEXT` | Yes | Telegram `@username` — may be absent; updated on each interaction |
 | `personal_chat_id` | `BIGINT` | Yes | ID of the 1-on-1 private chat between this user and the bot. `NULL` until the user sends a direct message to the bot. Used for proactive notifications. |
 | `created_at` | `TIMESTAMPTZ` | No | UTC timestamp of first interaction |
+| `default_currency` | `CHAR(3)` | Yes | ISO 4217 code of the user's preferred currency (e.g. `RUB`, `USD`). When set, purchases without an explicit currency token in the message are recorded in this currency (converted to the budget's base currency). `NULL` until set via `/setcurrency`. |
 
 **Notes:**
 - `personal_chat_id` is populated on the first private-chat message and kept up to date via `POST /users/ensure`.
@@ -207,16 +210,18 @@ The primary fact table. Each row represents one recorded purchase.
 
 ```sql
 CREATE TABLE purchases (
-    id                  UUID        PRIMARY KEY,
-    budget_id           UUID        NOT NULL        REFERENCES budgets(id),
-    user_id             UUID        NOT NULL        REFERENCES users(id),
-    chat_id             UUID        NOT NULL        REFERENCES chats(id),
-    category_id         UUID        NOT NULL        REFERENCES categories(id),
+    id                  UUID           PRIMARY KEY,
+    budget_id           UUID           NOT NULL     REFERENCES budgets(id),
+    user_id             UUID           NOT NULL     REFERENCES users(id),
+    chat_id             UUID           NOT NULL     REFERENCES chats(id),
+    category_id         UUID           NOT NULL     REFERENCES categories(id),
     amount              NUMERIC(18, 2) NOT NULL,
-    label               TEXT        NOT NULL,
+    label               TEXT           NOT NULL,
     comment             TEXT,
-    telegram_message_id BIGINT      NOT NULL,
-    created_at          TIMESTAMPTZ NOT NULL
+    telegram_message_id BIGINT         NOT NULL,
+    created_at          TIMESTAMPTZ    NOT NULL,
+    original_amount     NUMERIC(18, 2),
+    original_currency   CHAR(3)
 );
 ```
 
@@ -227,16 +232,47 @@ CREATE TABLE purchases (
 | `user_id` | `UUID` | No | FK → `users.id` — the user who recorded the purchase |
 | `chat_id` | `UUID` | No | FK → `chats.id` — the chat where the purchase message was sent |
 | `category_id` | `UUID` | No | FK → `categories.id` — resolved category |
-| `amount` | `NUMERIC(18,2)` | No | Purchase amount in the budget's base currency; two decimal places |
+| `amount` | `NUMERIC(18,2)` | No | Purchase amount in the budget's base currency after any conversion; two decimal places |
 | `label` | `TEXT` | No | Short description used for categorization — the text before the optional `#` separator (e.g. `"groceries"`) |
 | `comment` | `TEXT` | Yes | Optional free-text note appended after ` # ` in the message (e.g. `"weekly shop at lidl"`). Stored as-is; **not used for categorization**. `NULL` when no comment was provided. |
 | `telegram_message_id` | `BIGINT` | No | Telegram message ID of the original purchase message; used to look up this purchase when the user replies with `/delete` |
 | `created_at` | `TIMESTAMPTZ` | No | UTC timestamp of when the purchase was recorded |
+| `original_amount` | `NUMERIC(18,2)` | Yes | The amount as entered by the user, in their original currency. `NULL` when no currency conversion occurred (i.e. the message currency matched the budget currency, or no currency was specified). |
+| `original_currency` | `CHAR(3)` | Yes | ISO 4217 code of the currency the user specified. `NULL` when no conversion occurred. Always set together with `original_amount`. |
 
 **Notes:**
-- Currency is not stored on the purchase — it is inherited from `budgets.currency` at query time.
+- `amount` is always stored in the budget's base currency (the currency inherited from `budgets.currency`).
+- When conversion occurred, `original_amount` / `original_currency` preserve the user's input for display purposes (e.g. confirmation reply `✅ 500.00 RUB (5.50 EUR) — groceries`). Both columns are `NULL` when no conversion took place.
 - `label` and `comment` are parsed in the bot before the API call. The API receives them as two separate fields; it does not re-parse the raw message text.
 - The pair `(chat_id, telegram_message_id)` forms a natural unique lookup key for reply-based deletion, but is not enforced as a unique constraint (a user could theoretically re-record on the same message ID if a delete occurred).
+
+---
+
+### `exchange_rate_cache`
+
+Caches exchange rates fetched from the Exchange Rate API to avoid repeated external calls. Rates expire after 12 hours; stale entries are used as fallback if the API is temporarily unavailable.
+
+```sql
+CREATE TABLE exchange_rate_cache (
+    base_currency   CHAR(3)        NOT NULL,
+    target_currency CHAR(3)        NOT NULL,
+    rate            NUMERIC(18, 8) NOT NULL,
+    fetched_at      TIMESTAMPTZ    NOT NULL,
+    PRIMARY KEY (base_currency, target_currency)
+);
+```
+
+| Column | Type | Nullable | Description |
+|---|---|---|---|
+| `base_currency` | `CHAR(3)` | No | ISO 4217 base currency code. In practice always `EUR`. |
+| `target_currency` | `CHAR(3)` | No | ISO 4217 target currency code (e.g. `RUB`, `USD`). |
+| `rate` | `NUMERIC(18,8)` | No | How many units of `target_currency` equal 1 unit of `base_currency`. Eight decimal places for precision on small-denomination currencies. |
+| `fetched_at` | `TIMESTAMPTZ` | No | UTC timestamp of when this rate was fetched from the external API. Used to determine staleness (12-hour TTL). |
+
+**Notes:**
+- `base_currency` is always `EUR` in practice; the composite PK is kept general for correctness.
+- Cross-rates are derived at runtime: `amount × (rate[EUR→to] / rate[EUR→from])`. If either currency is EUR, its rate is treated as 1.0 (no lookup required).
+- On upsert, both `rate` and `fetched_at` are overwritten; old values are not retained.
 
 ---
 
@@ -297,6 +333,7 @@ CREATE INDEX ix_chats_active_budget_id
 | `purchases` | `purchases_user_id_fkey` | FK | `user_id → users(id)` |
 | `purchases` | `purchases_chat_id_fkey` | FK | `chat_id → chats(id)` |
 | `purchases` | `purchases_category_id_fkey` | FK | `category_id → categories(id)` |
+| `exchange_rate_cache` | `exchange_rate_cache_pkey` | PK | `(base_currency, target_currency)` |
 
 ---
 
@@ -323,6 +360,9 @@ Applied by migration `003_seed_system_categories.sql`. All seeded rows have `bud
 | `002_indexes.sql` | Creates all six indexes listed above |
 | `003_seed_system_categories.sql` | Inserts the six system categories with their keyword arrays |
 | `004_add_is_personal_to_budgets.sql` | Adds `is_personal BOOLEAN NOT NULL DEFAULT false` to `budgets`; backfills `true` for all rows where `name = 'Personal'` |
+| `005_add_default_currency_to_users.sql` | `ALTER TABLE users ADD COLUMN default_currency CHAR(3) NULL` |
+| `006_add_original_fields_to_purchases.sql` | Adds `original_amount NUMERIC(18,2) NULL` and `original_currency CHAR(3) NULL` to `purchases` |
+| `007_create_exchange_rate_cache.sql` | Creates the `exchange_rate_cache` table with composite PK `(base_currency, target_currency)` |
 
 Scripts are embedded as assembly resources in `MyMoneyTrackingBot.Infrastructure` and applied at application startup by `DatabaseMigrator` using **DbUp**. DbUp tracks applied scripts in a `schemaversions` table and never re-applies a script.
 
@@ -334,7 +374,7 @@ Scripts are embedded as assembly resources in `MyMoneyTrackingBot.Infrastructure
 - **UUIDs as primary keys.** Generated by the application via `Guid.NewGuid()` before insert. No database-side defaults — the application is the sole writer and always supplies `id` and `created_at` values. The seed migration uses `gen_random_uuid()` and `now()` as inline expressions.
 - **`TIMESTAMPTZ` for all timestamps.** All times are stored in UTC. Application code should always pass UTC values.
 - **`NUMERIC(18, 2)` for amounts.** Avoids floating-point rounding errors. Two decimal places cover all standard fiat currencies.
-- **Currency on budget, not purchase.** A purchase inherits its currency from its owning budget. This enforces that all purchases in a budget share the same currency without redundant storage.
+- **Budget currency vs. original currency.** The `amount` column on `purchases` is always denominated in the budget's base currency. When a user records a purchase in a different currency (via a message token or `/setcurrency` default), the converted amount is stored in `amount` and the original pre-conversion values are preserved in `original_amount` / `original_currency`. Both optional columns are `NULL` when no conversion took place.
 - **JSONB for category keywords.** Allows flexible keyword list storage without a separate junction table. The `@>` operator enables efficient containment queries for keyword matching.
 - **Chat → Budget link via `active_budget_id`.** Each chat tracks which budget purchases are charged to. On the first purchase in a chat, `PurchaseService` calls `GetPersonalBudgetForUserAsync` to reuse an existing personal budget (or creates one via `CreatePersonalBudgetAsync`), then persists the link via `SetActiveBudgetAsync`. This means a user has exactly one personal budget across all their chats; the link is per-chat so group chats can have a different shared budget set independently by any member. The `/setbudget` command can reassign `active_budget_id` at any time.
 - **Soft-delete not used.** Purchases are hard-deleted. If an audit log is needed in the future, `PurchaseDeletedEvent` provides the hook to write to a separate audit table before deletion.

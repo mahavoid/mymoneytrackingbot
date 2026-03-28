@@ -28,6 +28,22 @@ Users are automatically enrolled as `'contributor'` members of a chat's active b
 
 A purchase can only be deleted by the user who recorded it (the author) or, in group chats, by a group chat administrator or creator. The bot determines admin status by calling Telegram's `GetChatMember` API before forwarding the delete request to the backend. The `isAdmin` flag is passed in the `DELETE /purchases/by-message` request body. The backend enforces: if `requestingUser.Id != purchase.UserId && !isAdmin` → throw `ForbiddenException` (HTTP 403). This removes the earlier requirement that the deleter be a budget member.
 
+### Currency Resolution Order
+
+When a purchase message includes a currency token (e.g. `500 RUB groceries`), that currency is used. If no currency is specified in the message, the user's `default_currency` (set via `/setcurrency`) is used. If the user has no default, the budget's base currency is used and no conversion is performed. This three-level cascade (`message → user default → budget`) keeps explicit intent highest-priority while providing a useful per-user fallback without requiring every message to include a currency code.
+
+### EUR as the On-Demand Rate Cache Base Currency
+
+Exchange rates are fetched from the Exchange Rate API on demand and cached per `(base_currency, target_currency)` pair for 12 hours. The base currency is always `EUR`; rates are stored as "how many target per 1 EUR". Cross-rates are derived without additional API calls: `amount × (rate[EUR→to] / rate[EUR→from])`. When either side of a conversion is EUR, its rate is treated as 1.0 and the corresponding lookup is skipped. The composite primary key `(base_currency, target_currency)` is kept general for correctness even though `base_currency` is always `EUR` in practice.
+
+### Cross-Rate Formula
+
+To convert an amount from currency A to currency B without storing A→B pairs directly: `convertedAmount = amount × (rateEUR_B / rateEUR_A)`, where `rateEUR_X` is the number of units of X per 1 EUR. This avoids an N² cache of all possible pairs and means only ~N rows are needed (one per supported non-EUR currency). Special case: if either side is EUR, its rate is exactly 1.0 — no cache lookup needed.
+
+### Stale Cache Fallback Strategy
+
+If a cached rate exists but is older than 12 hours, the converter attempts a fresh API fetch. If the API call fails (network error, rate limit, etc.), the stale cached value is used rather than rejecting the transaction. This prioritises availability over freshness in degraded conditions. If no cached rate exists at all and the API call fails, `UnsupportedCurrencyException` is thrown, which the bot surfaces to the user as an unsupported-currency error message.
+
 ### `is_personal` Stored as a Column, Not Derived from Budget Name
 
 `Budget.IsPersonal` is stored as an explicit `is_personal BOOLEAN` column rather than being derived from `budget.name == "Personal"`. The name-based approach was fragile: any budget coincidentally named "Personal" would be treated as a personal budget. The stored column makes intent explicit and is the single source of truth. Migration `004` backfills existing rows using the name convention as a one-time seed, after which the column drives all logic. The `SelectPersonalBudgetForUser` query now filters on `is_personal = true` instead of `name = 'Personal'`.

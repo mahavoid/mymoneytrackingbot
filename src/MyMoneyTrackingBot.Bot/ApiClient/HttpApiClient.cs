@@ -160,6 +160,29 @@ public sealed class HttpApiClient : IApiClient
             ct: ct);
     }
 
+    public async Task SetUserDefaultCurrency(
+        long telegramUserId,
+        SetUserDefaultCurrencyRequest request,
+        CancellationToken ct = default)
+    {
+        var httpRequest = new HttpRequestMessage(
+            HttpMethod.Put,
+            $"users/{telegramUserId}/default-currency")
+        {
+            Content = JsonContent.Create(
+                inputValue: request,
+                options: JsonOptions)
+        };
+
+        var response = await this.httpClient.SendAsync(
+            request: httpRequest,
+            cancellationToken: ct);
+
+        await EnsureSuccess(
+            response: response,
+            ct: ct);
+    }
+
     private static async Task<T> ReadResponse<T>(
         HttpResponseMessage response,
         CancellationToken ct)

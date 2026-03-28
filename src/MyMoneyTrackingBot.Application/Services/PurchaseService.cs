@@ -17,6 +17,7 @@ internal sealed class PurchaseService : IPurchaseService
     private readonly IPurchaseRepository purchaseRepository;
     private readonly ICategoryRepository categoryRepository;
     private readonly IPurchaseCategorizationService categorizationService;
+    private readonly ICurrencyConverter currencyConverter;
     private readonly IUnitOfWork unitOfWork;
     private readonly ILogger<PurchaseService> logger;
 
@@ -27,6 +28,7 @@ internal sealed class PurchaseService : IPurchaseService
         IPurchaseRepository purchaseRepository,
         ICategoryRepository categoryRepository,
         IPurchaseCategorizationService categorizationService,
+        ICurrencyConverter currencyConverter,
         IUnitOfWork unitOfWork,
         ILogger<PurchaseService> logger)
     {
@@ -36,6 +38,7 @@ internal sealed class PurchaseService : IPurchaseService
         this.purchaseRepository = purchaseRepository;
         this.categoryRepository = categoryRepository;
         this.categorizationService = categorizationService;
+        this.currencyConverter = currencyConverter;
         this.unitOfWork = unitOfWork;
         this.logger = logger;
     }
@@ -48,6 +51,7 @@ internal sealed class PurchaseService : IPurchaseService
         decimal amount,
         string label,
         Option<string> comment,
+        Option<string> currency,
         long telegramMessageId,
         CancellationToken ct = default)
     {
@@ -88,15 +92,45 @@ internal sealed class PurchaseService : IPurchaseService
                 label: label,
                 ct: ct);
 
+            // Currency resolution: message currency → user default → budget currency (no conversion)
+            var effectiveCurrency = currency.Match(
+                some: c => c,
+                none: () => user.DefaultCurrency.Match(
+                    some: d => d,
+                    none: () => budget.Currency));
+
+            Option<decimal> originalAmount;
+            Option<string> originalCurrency;
+            decimal finalAmount;
+
+            if (effectiveCurrency == budget.Currency)
+            {
+                finalAmount = amount;
+                originalAmount = Option.None<decimal>();
+                originalCurrency = Option.None<string>();
+            }
+            else
+            {
+                finalAmount = await this.currencyConverter.Convert(
+                    amount: amount,
+                    fromCurrency: effectiveCurrency,
+                    toCurrency: budget.Currency,
+                    ct: ct);
+                originalAmount = amount.Some();
+                originalCurrency = effectiveCurrency.Some();
+            }
+
             var purchase = Purchase.Create(
                 budgetId: budget.Id,
                 userId: user.Id,
                 chatId: chat.Id,
                 categoryId: category.Id,
-                amount: amount,
+                amount: finalAmount,
                 label: label,
                 comment: comment,
-                telegramMessageId: telegramMessageId);
+                telegramMessageId: telegramMessageId,
+                originalAmount: originalAmount,
+                originalCurrency: originalCurrency);
 
             var savedPurchase = await this.purchaseRepository.Create(
                 purchase: purchase,
@@ -115,6 +149,8 @@ internal sealed class PurchaseService : IPurchaseService
                 Currency: budget.Currency,
                 Label: savedPurchase.Label,
                 Comment: savedPurchase.Comment,
+                OriginalAmount: savedPurchase.OriginalAmount,
+                OriginalCurrency: savedPurchase.OriginalCurrency,
                 TelegramMessageId: savedPurchase.TelegramMessageId,
                 CreatedAt: savedPurchase.CreatedAt);
         }

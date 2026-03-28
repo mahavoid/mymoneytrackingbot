@@ -9,5 +9,7 @@ internal sealed record PurchaseRow(
     decimal Amount,
     string Label,
     string? Comment,
+    decimal? OriginalAmount,
+    string? OriginalCurrency,
     long TelegramMessageId,
     DateTimeOffset CreatedAt);

@@ -12,7 +12,9 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="MyMoneyTrackingBot.Infrastructure" />
+    <InternalsVisibleTo Include="MyMoneyTrackingBot.Infrastructure.Stubs" />
     <InternalsVisibleTo Include="MyMoneyTrackingBot.Domain.Tests" />
+    <InternalsVisibleTo Include="MyMoneyTrackingBot.Application.Tests" />
   </ItemGroup>
 
 </Project>

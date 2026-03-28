@@ -5,4 +5,5 @@ internal sealed record UserRow(
     long TelegramUserId,
     string? TelegramUsername,
     long? PersonalChatId,
+    string? DefaultCurrency,
     DateTimeOffset CreatedAt);

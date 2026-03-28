@@ -14,6 +14,7 @@ public sealed partial class UpdateHandler
     private const string DeleteCommand = "/delete";
     private const string SetBudgetCommand = "/setbudget";
     private const string SetBudgetCallbackPrefix = "setbudget:";
+    private const string SetCurrencyCommand = "/setcurrency";
 
     private readonly IApiClient apiClient;
     private readonly ITelegramBotClient botClient;
@@ -84,6 +85,14 @@ public sealed partial class UpdateHandler
             await this.HandleSetBudget(
                 message: message,
                 from: from,
+                ct: ct);
+        }
+        else if (text.StartsWith(SetCurrencyCommand, StringComparison.OrdinalIgnoreCase))
+        {
+            await this.HandleSetCurrency(
+                message: message,
+                from: from,
+                text: text,
                 ct: ct);
         }
         else if (!text.StartsWith('/'))

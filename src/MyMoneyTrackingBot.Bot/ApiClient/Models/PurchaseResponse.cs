@@ -11,5 +11,7 @@ public sealed record PurchaseResponse(
     string Currency,
     string Label,
     string? Comment,
+    decimal? OriginalAmount,
+    string? OriginalCurrency,
     long TelegramMessageId,
     DateTimeOffset CreatedAt);

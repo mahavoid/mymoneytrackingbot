@@ -54,6 +54,12 @@ internal sealed class DapperPurchaseRepository : IPurchaseRepository
                 Comment: purchase.Comment.Match(
                     some: c => c,
                     none: () => (string?)null),
+                OriginalAmount: purchase.OriginalAmount.Match(
+                    some: a => (decimal?)a,
+                    none: () => null),
+                OriginalCurrency: purchase.OriginalCurrency.Match(
+                    some: c => c,
+                    none: () => (string?)null),
                 TelegramMessageId: purchase.TelegramMessageId,
                 CreatedAt: purchase.CreatedAt),
             ct: ct);
@@ -121,9 +127,8 @@ internal sealed class DapperPurchaseRepository : IPurchaseRepository
         return affectedRows > 0;
     }
 
-    private static Purchase MapToPurchase(PurchaseRow row)
-    {
-        return Purchase.Reconstitute(
+    private static Purchase MapToPurchase(PurchaseRow row) =>
+        Purchase.Reconstitute(
             id: row.Id,
             budgetId: row.BudgetId,
             userId: row.UserId,
@@ -132,7 +137,8 @@ internal sealed class DapperPurchaseRepository : IPurchaseRepository
             amount: row.Amount,
             label: row.Label,
             comment: row.Comment,
+            originalAmount: row.OriginalAmount,
+            originalCurrency: row.OriginalCurrency,
             telegramMessageId: row.TelegramMessageId,
             createdAt: row.CreatedAt);
-    }
 }

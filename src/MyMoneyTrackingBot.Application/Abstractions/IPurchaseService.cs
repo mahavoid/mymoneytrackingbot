@@ -13,6 +13,7 @@ public interface IPurchaseService
         decimal amount,
         string label,
         Option<string> comment,
+        Option<string> currency,
         long telegramMessageId,
         CancellationToken ct = default);
 

@@ -8,4 +8,5 @@ public sealed record RecordPurchaseRequest(
     decimal Amount,
     string Label,
     string? Comment,
+    string? Currency,
     long TelegramMessageId);

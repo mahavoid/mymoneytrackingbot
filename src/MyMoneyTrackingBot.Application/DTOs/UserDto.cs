@@ -9,4 +9,5 @@ public sealed record UserDto(
     long TelegramUserId,
     Option<string> TelegramUsername,
     Option<long> PersonalChatId,
+    Option<string> DefaultCurrency,
     DateTimeOffset CreatedAt);

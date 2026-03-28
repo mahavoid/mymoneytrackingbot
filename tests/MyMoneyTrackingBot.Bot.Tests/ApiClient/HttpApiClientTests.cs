@@ -103,6 +103,7 @@ public sealed partial class HttpApiClientTests
             Amount: 500m,
             Label: "groceries",
             Comment: null,
+            Currency: null,
             TelegramMessageId: 42L);
 
         this.handler.NextResponse = OkJson(new

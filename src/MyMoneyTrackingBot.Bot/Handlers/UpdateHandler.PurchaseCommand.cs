@@ -34,6 +34,7 @@ public sealed partial class UpdateHandler
                         Amount: line.Amount,
                         Label: line.Label,
                         Comment: line.Comment,
+                        Currency: line.Currency,
                         TelegramMessageId: message.MessageId),
                     ct: ct);
 
@@ -68,7 +69,11 @@ public sealed partial class UpdateHandler
 
     private static string BuildConfirmationLine(PurchaseResponse purchase)
     {
-        var line = $"✅ {purchase.Amount:F2} — {purchase.Label} ({purchase.CategoryName})";
+        var amountPart = purchase.OriginalAmount is not null && purchase.OriginalCurrency is not null
+            ? $"{purchase.OriginalAmount.Value:F2} {purchase.OriginalCurrency} ({purchase.Amount:F2} {purchase.Currency})"
+            : $"{purchase.Amount:F2} {purchase.Currency}";
+
+        var line = $"✅ {amountPart} — {purchase.Label} ({purchase.CategoryName})";
 
         if (!string.IsNullOrWhiteSpace(purchase.Comment))
             line += $" · {purchase.Comment}";
