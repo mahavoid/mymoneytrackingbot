@@ -68,6 +68,20 @@ public sealed partial class UpdateHandler
             cancellationToken: ct);
     }
 
+    private static string BuildDeletionLine(PurchaseResponse purchase)
+    {
+        var amountPart = purchase.OriginalAmount is not null && purchase.OriginalCurrency is not null
+            ? $"{purchase.OriginalAmount.Value:F2} {purchase.OriginalCurrency} ({purchase.Amount:F2} {purchase.Currency})"
+            : $"{purchase.Amount:F2} {purchase.Currency}";
+
+        var line = $"🗑 {amountPart} — {purchase.Label} ({purchase.CategoryName})";
+
+        if (!string.IsNullOrWhiteSpace(purchase.Comment))
+            line += $" · {purchase.Comment}";
+
+        return line;
+    }
+
     private async Task HandleDeleteConfirmCallback(
         Message message,
         long referencedMessageId,
@@ -93,6 +107,12 @@ public sealed partial class UpdateHandler
                 chatId: message.Chat.Id,
                 messageId: message.MessageId,
                 text: replyText,
+                cancellationToken: ct);
+
+            var lines = result.DeletedPurchases.Select(BuildDeletionLine).ToList();
+            await this.botClient.SendMessage(
+                chatId: message.Chat.Id,
+                text: string.Join('\n', lines),
                 cancellationToken: ct);
         }
         catch (ApiException ex) when (ex.StatusCode == 403)

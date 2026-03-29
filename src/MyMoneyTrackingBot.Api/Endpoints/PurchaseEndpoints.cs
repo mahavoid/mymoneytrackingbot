@@ -51,14 +51,15 @@ internal static class PurchaseEndpoints
             IPurchaseService purchaseService,
             CancellationToken ct) =>
         {
-            var deletedCount = await purchaseService.DeletePurchaseByMessage(
+            var deletedPurchases = await purchaseService.DeletePurchaseByMessage(
                 telegramChatId: request.TelegramChatId,
                 referencedMessageId: request.ReferencedMessageId,
                 requestingTelegramUserId: request.RequestingTelegramUserId,
                 isAdmin: request.IsAdmin,
                 ct: ct);
 
-            return Results.Ok(new DeletePurchasesResponse(DeletedCount: deletedCount));
+            return Results.Ok(new DeletePurchasesResponse(
+                DeletedPurchases: deletedPurchases.Select(PurchaseResponse.From).ToList()));
         })
         .AddEndpointFilter<ValidationFilter<DeletePurchaseByMessageRequest>>()
         .WithName("DeletePurchaseByMessage")

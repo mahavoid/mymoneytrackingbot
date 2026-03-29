@@ -161,7 +161,7 @@ internal sealed class PurchaseService : IPurchaseService
         }
     }
 
-    public async Task<int> DeletePurchaseByMessage(
+    public async Task<IReadOnlyList<PurchaseDto>> DeletePurchaseByMessage(
         long telegramChatId,
         long referencedMessageId,
         long requestingTelegramUserId,
@@ -202,13 +202,49 @@ internal sealed class PurchaseService : IPurchaseService
                 throw new ForbiddenException(
                     $"User {requestingTelegramUserId} is not the author of these purchases and is not an admin.");
 
-            var deletionCount = await this.purchaseRepository.DeleteByMessageReference(
+            var budgetOption = await this.budgetRepository.GetById(
+                id: purchases[0].BudgetId,
+                ct: ct);
+
+            var budget = budgetOption.Match(
+                some: b => b,
+                none: () => throw new InvalidOperationException($"Budget {purchases[0].BudgetId} not found."));
+
+            var categoryIds = purchases.Select(p => p.CategoryId).Distinct().ToList();
+            var categoryNames = new Dictionary<Guid, string>();
+            foreach (var categoryId in categoryIds)
+            {
+                var categoryOption = await this.categoryRepository.GetById(
+                    id: categoryId,
+                    ct: ct);
+                categoryNames[categoryId] = categoryOption.Match(
+                    some: c => c.Name,
+                    none: () => "Unknown");
+            }
+
+            await this.purchaseRepository.DeleteByMessageReference(
                 reference: reference,
                 ct: ct);
 
             await this.unitOfWork.Commit(ct);
 
-            return deletionCount;
+            return purchases
+                .Select(p => new PurchaseDto(
+                    Id: p.Id,
+                    BudgetId: p.BudgetId,
+                    UserId: p.UserId,
+                    ChatId: p.ChatId,
+                    CategoryId: p.CategoryId,
+                    CategoryName: categoryNames[p.CategoryId],
+                    Amount: p.Amount,
+                    Currency: budget.Currency,
+                    Label: p.Label,
+                    Comment: p.Comment,
+                    OriginalAmount: p.OriginalAmount,
+                    OriginalCurrency: p.OriginalCurrency,
+                    TelegramMessageId: p.TelegramMessageId,
+                    CreatedAt: p.CreatedAt))
+                .ToList();
         }
         catch
         {

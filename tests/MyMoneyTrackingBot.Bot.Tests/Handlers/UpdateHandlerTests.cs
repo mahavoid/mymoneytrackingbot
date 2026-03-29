@@ -470,7 +470,7 @@ public sealed class UpdateHandlerTests
             .DeletePurchaseByMessage(
                 request: Arg.Any<DeletePurchaseByMessageRequest>(),
                 ct: Arg.Any<CancellationToken>())
-            .Returns(new DeletePurchasesResponse(DeletedCount: 1));
+            .Returns(new DeletePurchasesResponse(DeletedPurchases: [DefaultPurchaseResponse]));
 
         var update = BuildCallbackUpdate(
             userId: 100L,
@@ -499,7 +499,7 @@ public sealed class UpdateHandlerTests
             .DeletePurchaseByMessage(
                 request: Arg.Any<DeletePurchaseByMessageRequest>(),
                 ct: Arg.Any<CancellationToken>())
-            .Returns(new DeletePurchasesResponse(DeletedCount: 1));
+            .Returns(new DeletePurchasesResponse(DeletedPurchases: [DefaultPurchaseResponse]));
 
         var update = BuildCallbackUpdate(
             userId: 100L,
@@ -525,7 +525,8 @@ public sealed class UpdateHandlerTests
             .DeletePurchaseByMessage(
                 request: Arg.Any<DeletePurchaseByMessageRequest>(),
                 ct: Arg.Any<CancellationToken>())
-            .Returns(new DeletePurchasesResponse(DeletedCount: 3));
+            .Returns(new DeletePurchasesResponse(
+                DeletedPurchases: [DefaultPurchaseResponse, DefaultPurchaseResponse, DefaultPurchaseResponse]));
 
         var update = BuildCallbackUpdate(
             userId: 100L,
@@ -541,6 +542,33 @@ public sealed class UpdateHandlerTests
             .SendRequest(
                 request: Arg.Is<EditMessageTextRequest>(
                     r => r.Text == "🗑 3 purchases deleted."),
+                cancellationToken: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_DeleteConfirmCallback_SendsDeletedPurchaseDetailsAsNewMessage()
+    {
+        this.apiClient
+            .DeletePurchaseByMessage(
+                request: Arg.Any<DeletePurchaseByMessageRequest>(),
+                ct: Arg.Any<CancellationToken>())
+            .Returns(new DeletePurchasesResponse(DeletedPurchases: [DefaultPurchaseResponse]));
+
+        var update = BuildCallbackUpdate(
+            userId: 100L,
+            chatId: 999L,
+            callbackData: "deleteconfirm:42:100:0");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<SendMessageRequest>(
+                    r => r.Text.Contains(DefaultPurchaseResponse.Label)
+                      && r.Text.Contains(DefaultPurchaseResponse.CategoryName)),
                 cancellationToken: Arg.Any<CancellationToken>());
     }
 

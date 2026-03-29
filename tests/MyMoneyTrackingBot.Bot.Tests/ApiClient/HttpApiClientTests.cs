@@ -147,7 +147,46 @@ public sealed partial class HttpApiClientTests
             RequestingTelegramUserId: 100L,
             IsAdmin: false);
 
-        this.handler.NextResponse = OkJson(new { deletedCount = 2 });
+        this.handler.NextResponse = OkJson(new
+        {
+            deletedPurchases = new[]
+            {
+                new
+                {
+                    id = Guid.NewGuid(),
+                    budgetId = Guid.NewGuid(),
+                    userId = Guid.NewGuid(),
+                    chatId = Guid.NewGuid(),
+                    categoryId = Guid.NewGuid(),
+                    categoryName = "Food",
+                    amount = 50m,
+                    currency = "EUR",
+                    label = "groceries",
+                    comment = (string?)null,
+                    originalAmount = (decimal?)null,
+                    originalCurrency = (string?)null,
+                    telegramMessageId = 42L,
+                    createdAt = DateTimeOffset.UtcNow
+                },
+                new
+                {
+                    id = Guid.NewGuid(),
+                    budgetId = Guid.NewGuid(),
+                    userId = Guid.NewGuid(),
+                    chatId = Guid.NewGuid(),
+                    categoryId = Guid.NewGuid(),
+                    categoryName = "Food",
+                    amount = 30m,
+                    currency = "EUR",
+                    label = "coffee",
+                    comment = (string?)null,
+                    originalAmount = (decimal?)null,
+                    originalCurrency = (string?)null,
+                    telegramMessageId = 42L,
+                    createdAt = DateTimeOffset.UtcNow
+                }
+            }
+        });
 
         // Act
         var result = await this.sut.DeletePurchaseByMessage(request: request);
@@ -157,6 +196,7 @@ public sealed partial class HttpApiClientTests
         this.handler.LastRequest.RequestUri!.PathAndQuery.Should().Be("/purchases/by-message");
         this.handler.LastRequest.Content.Should().NotBeNull();
         result.DeletedCount.Should().Be(2);
+        result.DeletedPurchases.Should().HaveCount(2);
     }
 
     // -------------------------------------------------------------------------

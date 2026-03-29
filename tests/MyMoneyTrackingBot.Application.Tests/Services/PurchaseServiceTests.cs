@@ -103,6 +103,18 @@ public sealed class PurchaseServiceTests
                 reference: Arg.Any<MessageReference>(),
                 ct: Arg.Any<CancellationToken>())
             .Returns(emptyPurchases);
+
+        this.budgetRepository
+            .GetById(
+                id: Arg.Any<Guid>(),
+                ct: Arg.Any<CancellationToken>())
+            .Returns(DefaultBudget.Some());
+
+        this.categoryRepository
+            .GetById(
+                id: Arg.Any<Guid>(),
+                ct: Arg.Any<CancellationToken>())
+            .Returns(FoodCategory.Some());
     }
 
     // ── RecordPurchase ────────────────────────────────────────────────────
@@ -352,7 +364,7 @@ public sealed class PurchaseServiceTests
     // ── DeletePurchaseByMessage ──────────────────────────────────────────
 
     [Fact]
-    public async Task DeletePurchaseByMessage_ReturnsDeletedCount_WhenRequesterIsAuthor()
+    public async Task DeletePurchaseByMessage_ReturnsDeletedPurchaseDtos_WhenRequesterIsAuthor()
     {
         // Arrange
         var purchase = BuildPurchase(
@@ -372,18 +384,21 @@ public sealed class PurchaseServiceTests
             .Returns(1);
 
         // Act
-        var count = await this.sut.DeletePurchaseByMessage(
+        var result = await this.sut.DeletePurchaseByMessage(
             telegramChatId: 999L,
             referencedMessageId: 42L,
             requestingTelegramUserId: 100L,
             isAdmin: false);
 
         // Assert
-        count.Should().Be(1);
+        result.Should().HaveCount(1);
+        result[0].Label.Should().Be("groceries");
+        result[0].Currency.Should().Be(DefaultBudget.Currency);
+        result[0].CategoryName.Should().Be(FoodCategory.Name);
     }
 
     [Fact]
-    public async Task DeletePurchaseByMessage_ReturnsDeletedCount_WhenRequesterIsAdminButNotAuthor()
+    public async Task DeletePurchaseByMessage_ReturnsDeletedPurchaseDtos_WhenRequesterIsAdminButNotAuthor()
     {
         // Arrange
         var otherUser = User.Create(
@@ -407,14 +422,16 @@ public sealed class PurchaseServiceTests
             .Returns(1);
 
         // Act
-        var count = await this.sut.DeletePurchaseByMessage(
+        var result = await this.sut.DeletePurchaseByMessage(
             telegramChatId: 999L,
             referencedMessageId: 42L,
             requestingTelegramUserId: 100L,
             isAdmin: true);
 
         // Assert
-        count.Should().Be(1);
+        result.Should().HaveCount(1);
+        result[0].Label.Should().Be("groceries");
+        result[0].Currency.Should().Be(DefaultBudget.Currency);
     }
 
     [Fact]
