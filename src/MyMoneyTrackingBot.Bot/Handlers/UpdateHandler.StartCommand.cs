@@ -30,7 +30,7 @@ public sealed partial class UpdateHandler
               To delete a purchase, reply to the original message with:
                 /delete
 
-              Your personal budget is created automatically on your first purchase.
+              Use /createbudget to set up a personal budget before recording purchases.
               """
             : """
               👋 Hi! Add me to your group and start recording shared expenses.
@@ -41,6 +41,7 @@ public sealed partial class UpdateHandler
               To delete a purchase, reply to the original message with:
                 /delete
 
+              Use /createbudget to create a budget for this chat.
               Use /setbudget to switch which budget this chat records to.
               """;
 

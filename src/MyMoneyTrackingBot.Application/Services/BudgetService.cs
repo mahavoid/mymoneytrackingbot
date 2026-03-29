@@ -36,6 +36,7 @@ internal sealed class BudgetService : IBudgetService
         long telegramUserId,
         string name,
         string currency,
+        bool isPersonal,
         CancellationToken ct = default)
     {
         await this.unitOfWork.Begin(ct);
@@ -52,7 +53,8 @@ internal sealed class BudgetService : IBudgetService
             var budget = Budget.Create(
                 ownerId: user.Id,
                 name: name,
-                currency: currency);
+                currency: currency,
+                isPersonal: isPersonal);
 
             var savedBudget = await this.budgetRepository.Create(
                 budget: budget,

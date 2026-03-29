@@ -146,7 +146,7 @@ public sealed class DapperChatRepositoryTests(PostgreSqlContainerFixture fixture
             personalChatId: Option.None<long>());
 
         var budget = await budgetRepo.Create(
-            budget: Budget.CreatePersonal(ownerId: user.Id));
+            budget: Budget.Create(ownerId: user.Id, name: "Personal", currency: "EUR", isPersonal: true));
 
         var chat = await chatRepo.Upsert(
             telegramChatId: NextId(),

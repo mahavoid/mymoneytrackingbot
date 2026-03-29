@@ -38,6 +38,7 @@ internal static class BudgetEndpoints
                 telegramUserId: request.TelegramUserId,
                 name: request.Name,
                 currency: request.Currency,
+                isPersonal: request.IsPersonal,
                 ct: ct);
 
             return Results.Created($"/budgets/{dto.Id}", BudgetResponse.From(dto));

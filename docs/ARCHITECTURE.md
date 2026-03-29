@@ -65,7 +65,7 @@ Pure C# class library with no external dependencies.
 |---|---|
 | `User` | `Id` (Guid), `TelegramUserId` (long), `TelegramUsername`, `PersonalChatId` (long?, nullable), `CreatedAt` |
 | `Chat` | `Id` (Guid), `TelegramChatId` (long), `IsGroup` (bool), `Title?`, `ActiveBudgetId` (Guid?, nullable → Budget) |
-| `Budget` | `Id` (Guid), `Name`, `OwnerId` (Guid → User), `Currency` (string, e.g. `"USD"`), `CreatedAt` |
+| `Budget` | `Id` (Guid), `Name`, `OwnerId` (Guid → User), `Currency` (string, e.g. `"USD"`), `IsPersonal` (bool), `CreatedAt` |
 | `BudgetMember` | `BudgetId` (Guid), `UserId` (Guid), `Role` (Owner/Contributor), `JoinedAt` |
 | `Category` | `Id` (Guid), `Name`, `Keywords` (string[]), `IsSystem` (bool) |
 | `Purchase` | `Id` (Guid), `BudgetId` (Guid), `UserId` (Guid), `ChatId` (Guid), `CategoryId` (Guid), `Amount` (decimal), `Label`, `Comment` (string?, nullable), `TelegramMessageId` (long), `CreatedAt` |
@@ -104,8 +104,8 @@ Orchestrates use cases. References Domain only. No MediatR — plain service cla
 | Service | Methods |
 |---|---|
 | `UserService` | `EnsureUserExists(telegramUserId, username, personalChatId?)` → `UserDto` |
-| `PurchaseService` | `RecordPurchase(...)` → `PurchaseDto`<br>`DeletePurchaseByMessage(telegramChatId, referencedMessageId, requestingUserId)` → `int` (count of deleted purchases) |
-| `BudgetService` | `CreateBudget(userId, name, currency)` → `BudgetDto`<br>`AddMember(budgetId, invitedUserId, requestingUserId)` → `bool`<br>`GetBudgetSummary(budgetId, requestingUserId, dateRange)` → `SummaryDto`<br>`SetActiveBudgetForChat(telegramChatId, budgetId, requestingUserId)` |
+| `PurchaseService` | `RecordPurchase(...)` → `PurchaseDto`<br>`DeletePurchaseByMessage(telegramChatId, referencedMessageId, requestingUserId)` → `IReadOnlyList<PurchaseDto>` |
+| `BudgetService` | `CreateBudget(userId, name, currency, isPersonal)` → `BudgetDto`<br>`AddMember(budgetId, invitedUserId, requestingUserId)` → `bool`<br>`GetBudgetSummary(budgetId, requestingUserId, dateRange)` → `SummaryDto`<br>`SetActiveBudgetForChat(telegramChatId, budgetId, requestingUserId)` |
 
 #### Application Interfaces (Ports)
 
@@ -193,8 +193,7 @@ Bot: UpdateHandler.Handle
   ▼
 API: PurchaseEndpoints → PurchaseService.RecordPurchase
   │  IPurchaseCategorizationService.CategorizePurchase("groceries") → Category: "Food"
-  │  GetActiveBudgetForChat(chatId) → if None: GetPersonalBudgetForUser(userId)
-  │    → if None: CreatePersonalBudget + SetActiveBudget(chatId, budgetId)
+  │  GetActiveBudgetForChat(chatId) → if None: throw NoBudgetAssignedException (→ 422 → bot silent)
   │  INSERT INTO purchases ... (via DapperPurchaseRepository)
   ▼
 PostgreSQL
@@ -297,7 +296,7 @@ GET /budgets/{budgetId}/summary  →  combined SummaryDto in EUR for both contri
 ## Further Considerations
 
 1. **Budget invitation flow** — User A runs `/invite` in a chat, then uses Telegram's native **Send Contact** UI to share User B's contact. The bot receives a `contact` update containing User B's `UserId` (Telegram user ID). This is then passed to `POST /budgets/{id}/members`. If User B has never interacted with the bot before, a stub `User` record is created and enrolled in the budget; the record is fully activated on User B's first message to the bot.
-2. **Default budget assignment** — When a user sends their first purchase, a personal budget is auto-created for them. Switching the active budget for a chat could be done with a `/setbudget` command.
+2. **Budget management** — Users create budgets explicitly via `/createbudget`. After creation the budget is immediately set as active for the chat. The active budget can be changed later with `/setbudget`.
 3. **Multi-currency support** — Each budget has a single `currency` (ISO 4217, e.g. `"USD"`, `"EUR"`). All purchases in that budget are stored in that currency. Cross-budget reporting in a unified currency would require exchange rate conversion via an external API, which can be added later without schema changes.
 4. **Summary & reporting commands** — `/summary`, `/summary this month`, `/export csv` are natural next features. `BudgetService.GetBudgetSummaryAsync` is the extension point.
 5. **Budget alerts** — `PurchaseCreatedEvent` is a ready hook for future budget-threshold notifications.

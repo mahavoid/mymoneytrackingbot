@@ -9,6 +9,7 @@ public interface IBudgetService
         long telegramUserId,
         string name,
         string currency,
+        bool isPersonal,
         CancellationToken ct = default);
 
     Task<BudgetSummaryDto> GetBudgetSummary(

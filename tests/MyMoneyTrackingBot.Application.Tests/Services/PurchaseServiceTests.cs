@@ -42,7 +42,8 @@ public sealed class PurchaseServiceTests
     private static readonly Budget DefaultBudget = Budget.Create(
         ownerId: DefaultUser.Id,
         name: "Personal",
-        currency: "EUR");
+        currency: "EUR",
+        isPersonal: false);
 
     public PurchaseServiceTests()
     {
@@ -168,87 +169,6 @@ public sealed class PurchaseServiceTests
     }
 
     [Fact]
-    public async Task RecordPurchase_AutoCreatesPersonalBudget_WhenNoActiveBudgetAndNoPersonalBudget()
-    {
-        // Arrange
-        this.budgetRepository
-            .GetActiveBudgetForChat(
-                chatId: Arg.Any<Guid>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(Option.None<Budget>());
-        this.budgetRepository
-            .GetPersonalBudgetForUser(
-                userId: DefaultUser.Id,
-                ct: Arg.Any<CancellationToken>())
-            .Returns(Option.None<Budget>());
-        this.budgetRepository
-            .Create(
-                budget: Arg.Any<Budget>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(ci => ci.Arg<Budget>());
-
-        // Act
-        await this.sut.RecordPurchase(
-            telegramUserId: 100L,
-            telegramChatId: 999L,
-            isGroup: false,
-            chatTitle: Option.None<string>(),
-            amount: 500m,
-            label: "groceries",
-            comment: Option.None<string>(),
-            currency: Option.None<string>(),
-            telegramMessageId: 42L);
-
-        // Assert
-        await this.budgetRepository.Received(1).Create(
-            budget: Arg.Is<Budget>(b =>
-                b.OwnerId == DefaultUser.Id && b.Name == Budget.DefaultPersonalName),
-            ct: Arg.Any<CancellationToken>());
-        await this.chatRepository.Received(1).SetActiveBudget(
-            chatId: DefaultChat.Id,
-            budgetId: Arg.Any<Guid>(),
-            ct: Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task RecordPurchase_ReusesPersonalBudget_WhenNoActiveBudgetButPersonalBudgetExists()
-    {
-        // Arrange
-        var personalBudget = Budget.CreatePersonal(ownerId: DefaultUser.Id);
-        this.budgetRepository
-            .GetActiveBudgetForChat(
-                chatId: Arg.Any<Guid>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(Option.None<Budget>());
-        this.budgetRepository
-            .GetPersonalBudgetForUser(
-                userId: DefaultUser.Id,
-                ct: Arg.Any<CancellationToken>())
-            .Returns(personalBudget.Some());
-
-        // Act
-        await this.sut.RecordPurchase(
-            telegramUserId: 100L,
-            telegramChatId: 999L,
-            isGroup: false,
-            chatTitle: Option.None<string>(),
-            amount: 500m,
-            label: "groceries",
-            comment: Option.None<string>(),
-            currency: Option.None<string>(),
-            telegramMessageId: 42L);
-
-        // Assert
-        await this.budgetRepository.DidNotReceive().Create(
-            budget: Arg.Any<Budget>(),
-            ct: Arg.Any<CancellationToken>());
-        await this.chatRepository.Received(1).SetActiveBudget(
-            chatId: DefaultChat.Id,
-            budgetId: personalBudget.Id,
-            ct: Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
     public async Task RecordPurchase_AutoEnrollsUserAsBudgetContributor_WhenNotAlreadyMember()
     {
         // Arrange
@@ -279,7 +199,7 @@ public sealed class PurchaseServiceTests
     }
 
     [Fact]
-    public async Task RecordPurchase_ThrowsGroupChatNoBudgetException_WhenGroupChatHasNoActiveBudget()
+    public async Task RecordPurchase_ThrowsNoBudgetAssignedException_WhenGroupChatHasNoActiveBudget()
     {
         // Arrange
         this.budgetRepository
@@ -301,10 +221,33 @@ public sealed class PurchaseServiceTests
             telegramMessageId: 42L);
 
         // Assert
-        await act.Should().ThrowAsync<GroupChatNoBudgetException>();
-        await this.budgetRepository.DidNotReceive().Create(
-            budget: Arg.Any<Budget>(),
-            ct: Arg.Any<CancellationToken>());
+        await act.Should().ThrowAsync<NoBudgetAssignedException>();
+    }
+
+    [Fact]
+    public async Task RecordPurchase_ThrowsNoBudgetAssignedException_WhenPrivateChatHasNoActiveBudget()
+    {
+        // Arrange
+        this.budgetRepository
+            .GetActiveBudgetForChat(
+                chatId: Arg.Any<Guid>(),
+                ct: Arg.Any<CancellationToken>())
+            .Returns(Option.None<Budget>());
+
+        // Act
+        var act = () => this.sut.RecordPurchase(
+            telegramUserId: 100L,
+            telegramChatId: 999L,
+            isGroup: false,
+            chatTitle: Option.None<string>(),
+            amount: 500m,
+            label: "groceries",
+            comment: Option.None<string>(),
+            currency: Option.None<string>(),
+            telegramMessageId: 42L);
+
+        // Assert
+        await act.Should().ThrowAsync<NoBudgetAssignedException>();
     }
 
     [Fact]

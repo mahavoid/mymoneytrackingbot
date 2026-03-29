@@ -17,7 +17,8 @@ public sealed class Budget
     public static Budget Create(
         Guid ownerId,
         string name,
-        string currency)
+        string currency,
+        bool isPersonal = false)
     {
         if (ownerId == Guid.Empty)
             throw new ArgumentException(
@@ -39,18 +40,8 @@ public sealed class Budget
             Name = name.Trim(),
             Currency = currency.Trim().ToUpperInvariant(),
             CreatedAt = DateTimeOffset.UtcNow,
-            IsPersonal = false
+            IsPersonal = isPersonal
         };
-    }
-
-    public static Budget CreatePersonal(Guid ownerId)
-    {
-        var budget = Create(
-            ownerId: ownerId,
-            name: DefaultPersonalName,
-            currency: DefaultCurrency);
-        budget.IsPersonal = true;
-        return budget;
     }
 
     internal static Budget Reconstitute(

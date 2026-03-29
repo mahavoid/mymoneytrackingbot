@@ -74,9 +74,7 @@ internal sealed class PurchaseService : IPurchaseService
                 ct: ct);
 
             var budget = await EnsureActiveBudget(
-                userId: user.Id,
                 chatId: chat.Id,
-                isGroup: isGroup,
                 telegramChatId: telegramChatId,
                 ct: ct);
 
@@ -276,9 +274,7 @@ internal sealed class PurchaseService : IPurchaseService
     }
 
     private async Task<Budget> EnsureActiveBudget(
-        Guid userId,
         Guid chatId,
-        bool isGroup,
         long telegramChatId,
         CancellationToken ct)
     {
@@ -286,52 +282,8 @@ internal sealed class PurchaseService : IPurchaseService
             chatId: chatId,
             ct: ct);
 
-        return await activeBudget.Match(
-            some: budget => Task.FromResult(budget),
-            none: () => isGroup
-                ? Task.FromException<Budget>(new GroupChatNoBudgetException(telegramChatId))
-                : FindOrCreatePersonalBudgetAndLink(userId: userId, chatId: chatId, ct: ct));
-    }
-
-    private async Task<Budget> FindOrCreatePersonalBudgetAndLink(
-        Guid userId,
-        Guid chatId,
-        CancellationToken ct)
-    {
-        var existingPersonal = await this.budgetRepository.GetPersonalBudgetForUser(
-            userId: userId,
-            ct: ct);
-
-        var budget = await existingPersonal.Match(
-            some: b => Task.FromResult(b),
-            none: () => CreatePersonalBudget(userId: userId, ct: ct));
-
-        await this.chatRepository.SetActiveBudget(
-            chatId: chatId,
-            budgetId: budget.Id,
-            ct: ct);
-
-        return budget;
-    }
-
-    private async Task<Budget> CreatePersonalBudget(
-        Guid userId,
-        CancellationToken ct)
-    {
-        var budget = Budget.CreatePersonal(ownerId: userId);
-
-        var savedBudget = await this.budgetRepository.Create(
-            budget: budget,
-            ct: ct);
-
-        var ownerMember = BudgetMember.CreateOwner(
-            budgetId: savedBudget.Id,
-            userId: userId);
-
-        await this.budgetRepository.AddMember(
-            member: ownerMember,
-            ct: ct);
-
-        return savedBudget;
+        return activeBudget.Match(
+            some: budget => budget,
+            none: () => throw new NoBudgetAssignedException(telegramChatId));
     }
 }

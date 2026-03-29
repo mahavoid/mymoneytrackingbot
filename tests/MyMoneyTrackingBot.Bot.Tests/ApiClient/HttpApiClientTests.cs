@@ -232,7 +232,8 @@ public sealed partial class HttpApiClientTests
         var request = new CreateBudgetRequest(
             TelegramUserId: 100L,
             Name: "Family",
-            Currency: "EUR");
+            Currency: "EUR",
+            IsPersonal: false);
 
         this.handler.NextResponse = OkJson(new
         {

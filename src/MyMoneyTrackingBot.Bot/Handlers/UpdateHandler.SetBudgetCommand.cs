@@ -39,7 +39,7 @@ public sealed partial class UpdateHandler
         {
             await this.botClient.SendMessage(
                 chatId: message.Chat.Id,
-                text: "⚠️ You have no budgets yet. Record a purchase first.",
+                text: "⚠️ You have no budgets yet. Use /createbudget to create one.",
                 replyParameters: message.MessageId,
                 cancellationToken: ct);
             return;

@@ -1,6 +1,7 @@
 using MyMoneyTrackingBot.Bot.ApiClient;
 using MyMoneyTrackingBot.Bot.ApiClient.Models;
 using MyMoneyTrackingBot.Bot.MessageParsing;
+using MyMoneyTrackingBot.Bot.Sessions;
 using Serilog.Context;
 using Telegram.Bot;
 using Telegram.Bot.Types;
@@ -15,23 +16,31 @@ public sealed partial class UpdateHandler
     private const string SetBudgetCommand = "/setbudget";
     private const string SetBudgetCallbackPrefix = "setbudget:";
     private const string SetCurrencyCommand = "/setcurrency";
+    private const string CreateBudgetCommand = "/createbudget";
+    private const string CreateBudgetPersonalCallback = "createbudgetpersonal";
+    private const string CreateBudgetGroupCallback = "createbudgetgroup";
+    private const string CreateBudgetConfirmCallback = "createbudgetconfirm";
+    private const string CreateBudgetCancelCallback = "createbudgetcancel";
     private const string DeleteConfirmCallbackPrefix = "deleteconfirm:";
     private const string DeleteCancelCallback = "deletecancel";
 
     private readonly IApiClient apiClient;
     private readonly ITelegramBotClient botClient;
     private readonly RegexMessageParser parser;
+    private readonly IBudgetCreationSessionStore sessionStore;
     private readonly ILogger<UpdateHandler> logger;
 
     public UpdateHandler(
         IApiClient apiClient,
         ITelegramBotClient botClient,
         RegexMessageParser parser,
+        IBudgetCreationSessionStore sessionStore,
         ILogger<UpdateHandler> logger)
     {
         this.apiClient = apiClient;
         this.botClient = botClient;
         this.parser = parser;
+        this.sessionStore = sessionStore;
         this.logger = logger;
     }
 
@@ -97,14 +106,37 @@ public sealed partial class UpdateHandler
                 text: text,
                 ct: ct);
         }
-        else if (!text.StartsWith('/'))
+        else if (text.StartsWith(CreateBudgetCommand, StringComparison.OrdinalIgnoreCase))
         {
-            await this.HandlePurchases(
+            await this.HandleCreateBudget(
                 message: message,
                 from: from,
-                text: text,
-                isPrivate: isPrivate,
                 ct: ct);
+        }
+        else if (text.StartsWith('/'))
+        {
+            this.sessionStore.Remove(from.Id, message.Chat.Id);
+        }
+        else
+        {
+            if (this.sessionStore.TryGet(from.Id, message.Chat.Id, out var session))
+            {
+                await this.HandleCreateBudgetTextInput(
+                    message: message,
+                    from: from,
+                    text: text,
+                    session: session!,
+                    ct: ct);
+            }
+            else
+            {
+                await this.HandlePurchases(
+                    message: message,
+                    from: from,
+                    text: text,
+                    isPrivate: isPrivate,
+                    ct: ct);
+            }
         }
     }
 
@@ -182,6 +214,36 @@ public sealed partial class UpdateHandler
                 messageId: message.MessageId,
                 text: "Deletion cancelled.",
                 cancellationToken: ct);
+        }
+        else if (data == CreateBudgetPersonalCallback)
+        {
+            await this.HandleCreateBudgetTypeCallback(
+                message: message,
+                from: from,
+                isPersonal: true,
+                ct: ct);
+        }
+        else if (data == CreateBudgetGroupCallback)
+        {
+            await this.HandleCreateBudgetTypeCallback(
+                message: message,
+                from: from,
+                isPersonal: false,
+                ct: ct);
+        }
+        else if (data == CreateBudgetConfirmCallback)
+        {
+            await this.HandleCreateBudgetConfirmCallback(
+                message: message,
+                from: from,
+                ct: ct);
+        }
+        else if (data == CreateBudgetCancelCallback)
+        {
+            await this.HandleCreateBudgetCancelCallback(
+                message: message,
+                from: from,
+                ct: ct);
         }
     }
 }
