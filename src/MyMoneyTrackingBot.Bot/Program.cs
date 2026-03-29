@@ -70,7 +70,8 @@ builder.Services.AddHttpClient<IApiClient, HttpApiClient>((sp, client) =>
 
 builder.Services.AddSingleton<RegexMessageParser>();
 builder.Services.AddSingleton<IBudgetCreationSessionStore, BudgetCreationSessionStore>();
-builder.Services.AddTransient<UpdateHandler>();
+builder.Services.AddTransient<UpdateHandlerFactory>();
+builder.Services.AddTransient<UpdateHandler>(sp => sp.GetRequiredService<UpdateHandlerFactory>().Create());
 builder.Services.AddHostedService<Worker>();
 
 var host = builder.Build();

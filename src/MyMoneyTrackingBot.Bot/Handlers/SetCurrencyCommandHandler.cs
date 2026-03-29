@@ -5,15 +5,28 @@ using Telegram.Bot.Types;
 
 namespace MyMoneyTrackingBot.Bot.Handlers;
 
-public sealed partial class UpdateHandler
+public sealed class SetCurrencyCommandHandler : CommandHandler
 {
-    private async Task HandleSetCurrency(
+    private readonly ITelegramBotClient botClient;
+    private readonly IApiClient apiClient;
+
+    public SetCurrencyCommandHandler(
+        ITelegramBotClient botClient,
+        IApiClient apiClient)
+    {
+        this.botClient = botClient;
+        this.apiClient = apiClient;
+    }
+
+    public override string CommandPrefix => "/setcurrency";
+
+    public override async Task HandleMessage(
         Message message,
         User from,
-        string text,
+        bool isPrivate,
         CancellationToken ct)
     {
-        var parts = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var parts = message.Text!.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
         if (parts.Length < 2)
         {

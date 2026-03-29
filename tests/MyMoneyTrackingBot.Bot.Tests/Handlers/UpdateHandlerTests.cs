@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using MyMoneyTrackingBot.Bot.ApiClient;
 using MyMoneyTrackingBot.Bot.ApiClient.Models;
 using MyMoneyTrackingBot.Bot.Handlers;
@@ -20,7 +21,6 @@ public sealed class UpdateHandlerTests
 {
     private readonly IApiClient apiClient = Substitute.For<IApiClient>();
     private readonly ITelegramBotClient botClient = Substitute.For<ITelegramBotClient>();
-    private readonly ILogger<UpdateHandler> logger = Substitute.For<ILogger<UpdateHandler>>();
     private readonly RegexMessageParser parser = new();
     private readonly IBudgetCreationSessionStore sessionStore = new BudgetCreationSessionStore();
     private readonly UpdateHandler sut;
@@ -57,12 +57,13 @@ public sealed class UpdateHandlerTests
 
     public UpdateHandlerTests()
     {
-        this.sut = new UpdateHandler(
+        this.sut = new UpdateHandlerFactory(
             apiClient: this.apiClient,
             botClient: this.botClient,
             parser: this.parser,
             sessionStore: this.sessionStore,
-            logger: this.logger);
+            loggerFactory: NullLoggerFactory.Instance)
+            .Create();
 
         this.apiClient
             .EnsureUser(

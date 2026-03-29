@@ -7,11 +7,42 @@ using Telegram.Bot.Types.ReplyMarkups;
 
 namespace MyMoneyTrackingBot.Bot.Handlers;
 
-public sealed partial class UpdateHandler
+public sealed class CreateBudgetCommandHandler : CommandHandler
 {
-    private async Task HandleCreateBudget(
+    internal const string PersonalCallback = "createbudgetpersonal";
+    internal const string GroupCallback = "createbudgetgroup";
+    internal const string ConfirmCallback = "createbudgetconfirm";
+    internal const string CancelCallback = "createbudgetcancel";
+
+    private readonly ITelegramBotClient botClient;
+    private readonly IApiClient apiClient;
+    private readonly IBudgetCreationSessionStore sessionStore;
+    private readonly ILogger<CreateBudgetCommandHandler> logger;
+
+    public CreateBudgetCommandHandler(
+        ITelegramBotClient botClient,
+        IApiClient apiClient,
+        IBudgetCreationSessionStore sessionStore,
+        ILogger<CreateBudgetCommandHandler> logger)
+    {
+        this.botClient = botClient;
+        this.apiClient = apiClient;
+        this.sessionStore = sessionStore;
+        this.logger = logger;
+    }
+
+    public override string CommandPrefix => "/createbudget";
+
+    public override bool CanHandleCallback(string callbackData) =>
+        callbackData == PersonalCallback
+        || callbackData == GroupCallback
+        || callbackData == ConfirmCallback
+        || callbackData == CancelCallback;
+
+    public override async Task HandleMessage(
         Message message,
         User from,
+        bool isPrivate,
         CancellationToken ct)
     {
         this.sessionStore.Set(
@@ -29,69 +60,40 @@ public sealed partial class UpdateHandler
             cancellationToken: ct);
     }
 
-    private async Task HandleCreateBudgetTextInput(
+    public override async Task HandleCallback(
         Message message,
         User from,
-        string text,
-        CreateBudgetSession session,
+        string callbackData,
         CancellationToken ct)
     {
-        if (session.Step == CreateBudgetStep.AwaitingName)
+        if (callbackData == PersonalCallback || callbackData == GroupCallback)
         {
-            var name = text.Trim();
-            if (name.Length == 0 || name.Length > 100)
-            {
-                await this.botClient.SendMessage(
-                    chatId: message.Chat.Id,
-                    text: "⚠️ Budget name must be between 1 and 100 characters. Please try again:",
-                    cancellationToken: ct);
-                return;
-            }
-
-            this.sessionStore.Set(
-                userId: from.Id,
-                chatId: message.Chat.Id,
-                session: session with { Step = CreateBudgetStep.AwaitingCurrency, Name = name });
-
-            await this.botClient.SendMessage(
-                chatId: message.Chat.Id,
-                text: "Got it. What currency? Enter a 3-letter code (e.g. EUR, USD, GBP):",
-                cancellationToken: ct);
+            await this.HandleTypeSelected(
+                message: message,
+                from: from,
+                isPersonal: callbackData == PersonalCallback,
+                ct: ct);
         }
-        else
+        else if (callbackData == ConfirmCallback)
         {
-            var currency = text.Trim().ToUpperInvariant();
-            if (currency.Length != 3 || !currency.All(char.IsAsciiLetter))
-            {
-                await this.botClient.SendMessage(
-                    chatId: message.Chat.Id,
-                    text: "⚠️ Currency must be a 3-letter ISO 4217 code (e.g. EUR, USD, GBP). Please try again:",
-                    cancellationToken: ct);
-                return;
-            }
+            await this.HandleConfirm(
+                message: message,
+                from: from,
+                ct: ct);
+        }
+        else if (callbackData == CancelCallback)
+        {
+            this.sessionStore.Remove(from.Id, message.Chat.Id);
 
-            this.sessionStore.Set(
-                userId: from.Id,
+            await this.botClient.EditMessageText(
                 chatId: message.Chat.Id,
-                session: session with { Step = CreateBudgetStep.AwaitingType, Currency = currency });
-
-            var keyboard = new InlineKeyboardMarkup(
-            [
-                [
-                    InlineKeyboardButton.WithCallbackData(text: "👤 Personal", callbackData: CreateBudgetPersonalCallback),
-                    InlineKeyboardButton.WithCallbackData(text: "👥 Group", callbackData: CreateBudgetGroupCallback)
-                ]
-            ]);
-
-            await this.botClient.SendMessage(
-                chatId: message.Chat.Id,
-                text: "Is this a personal or group budget?",
-                replyMarkup: keyboard,
+                messageId: message.MessageId,
+                text: "Budget creation cancelled.",
                 cancellationToken: ct);
         }
     }
 
-    private async Task HandleCreateBudgetTypeCallback(
+    private async Task HandleTypeSelected(
         Message message,
         User from,
         bool isPersonal,
@@ -117,8 +119,8 @@ public sealed partial class UpdateHandler
         var keyboard = new InlineKeyboardMarkup(
         [
             [
-                InlineKeyboardButton.WithCallbackData(text: "✅ Create", callbackData: CreateBudgetConfirmCallback),
-                InlineKeyboardButton.WithCallbackData(text: "❌ Cancel", callbackData: CreateBudgetCancelCallback)
+                InlineKeyboardButton.WithCallbackData(text: "✅ Create", callbackData: ConfirmCallback),
+                InlineKeyboardButton.WithCallbackData(text: "❌ Cancel", callbackData: CancelCallback)
             ]
         ]);
 
@@ -130,7 +132,7 @@ public sealed partial class UpdateHandler
             cancellationToken: ct);
     }
 
-    private async Task HandleCreateBudgetConfirmCallback(
+    private async Task HandleConfirm(
         Message message,
         User from,
         CancellationToken ct)
@@ -193,19 +195,5 @@ public sealed partial class UpdateHandler
                 text: "❌ Something went wrong. Please try again later.",
                 cancellationToken: ct);
         }
-    }
-
-    private async Task HandleCreateBudgetCancelCallback(
-        Message message,
-        User from,
-        CancellationToken ct)
-    {
-        this.sessionStore.Remove(from.Id, message.Chat.Id);
-
-        await this.botClient.EditMessageText(
-            chatId: message.Chat.Id,
-            messageId: message.MessageId,
-            text: "Budget creation cancelled.",
-            cancellationToken: ct);
     }
 }

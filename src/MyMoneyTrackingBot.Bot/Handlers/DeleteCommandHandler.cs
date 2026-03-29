@@ -7,9 +7,32 @@ using Telegram.Bot.Types.ReplyMarkups;
 
 namespace MyMoneyTrackingBot.Bot.Handlers;
 
-public sealed partial class UpdateHandler
+public sealed class DeleteCommandHandler : CommandHandler
 {
-    private async Task HandleDelete(
+    private const string ConfirmCallbackPrefix = "deleteconfirm:";
+    private const string CancelCallback = "deletecancel";
+
+    private readonly ITelegramBotClient botClient;
+    private readonly IApiClient apiClient;
+    private readonly ILogger<DeleteCommandHandler> logger;
+
+    public DeleteCommandHandler(
+        ITelegramBotClient botClient,
+        IApiClient apiClient,
+        ILogger<DeleteCommandHandler> logger)
+    {
+        this.botClient = botClient;
+        this.apiClient = apiClient;
+        this.logger = logger;
+    }
+
+    public override string CommandPrefix => "/delete";
+
+    public override bool CanHandleCallback(string callbackData) =>
+        callbackData.StartsWith(ConfirmCallbackPrefix, StringComparison.Ordinal)
+        || callbackData == CancelCallback;
+
+    public override async Task HandleMessage(
         Message message,
         User from,
         bool isPrivate,
@@ -54,10 +77,10 @@ public sealed partial class UpdateHandler
             [
                 InlineKeyboardButton.WithCallbackData(
                     text: "Yes, delete",
-                    callbackData: $"{DeleteConfirmCallbackPrefix}{replyTo.MessageId}:{from.Id}:{isAdminFlag}"),
+                    callbackData: $"{ConfirmCallbackPrefix}{replyTo.MessageId}:{from.Id}:{isAdminFlag}"),
                 InlineKeyboardButton.WithCallbackData(
                     text: "Cancel",
-                    callbackData: DeleteCancelCallback)
+                    callbackData: CancelCallback)
             ]
         ]);
 
@@ -68,21 +91,38 @@ public sealed partial class UpdateHandler
             cancellationToken: ct);
     }
 
-    private static string BuildDeletionLine(PurchaseResponse purchase)
+    public override async Task HandleCallback(
+        Message message,
+        User from,
+        string callbackData,
+        CancellationToken ct)
     {
-        var amountPart = purchase.OriginalAmount is not null && purchase.OriginalCurrency is not null
-            ? $"{purchase.OriginalAmount.Value:F2} {purchase.OriginalCurrency} ({purchase.Amount:F2} {purchase.Currency})"
-            : $"{purchase.Amount:F2} {purchase.Currency}";
+        if (callbackData == CancelCallback)
+        {
+            await this.botClient.EditMessageText(
+                chatId: message.Chat.Id,
+                messageId: message.MessageId,
+                text: "Deletion cancelled.",
+                cancellationToken: ct);
+            return;
+        }
 
-        var line = $"🗑 {amountPart} — {purchase.Label} ({purchase.CategoryName})";
+        var parts = callbackData[ConfirmCallbackPrefix.Length..].Split(':');
+        if (parts.Length != 3
+            || !long.TryParse(parts[0], out var referencedMessageId)
+            || !long.TryParse(parts[1], out var requestingUserId)
+            || !int.TryParse(parts[2], out var isAdminInt))
+            return;
 
-        if (!string.IsNullOrWhiteSpace(purchase.Comment))
-            line += $" · {purchase.Comment}";
-
-        return line;
+        await this.HandleDeleteConfirm(
+            message: message,
+            referencedMessageId: referencedMessageId,
+            requestingUserId: requestingUserId,
+            isAdmin: isAdminInt == 1,
+            ct: ct);
     }
 
-    private async Task HandleDeleteConfirmCallback(
+    private async Task HandleDeleteConfirm(
         Message message,
         long referencedMessageId,
         long requestingUserId,
@@ -145,5 +185,19 @@ public sealed partial class UpdateHandler
                 text: "❌ Something went wrong. Please try again later.",
                 cancellationToken: ct);
         }
+    }
+
+    private static string BuildDeletionLine(PurchaseResponse purchase)
+    {
+        var amountPart = purchase.OriginalAmount is not null && purchase.OriginalCurrency is not null
+            ? $"{purchase.OriginalAmount.Value:F2} {purchase.OriginalCurrency} ({purchase.Amount:F2} {purchase.Currency})"
+            : $"{purchase.Amount:F2} {purchase.Currency}";
+
+        var line = $"🗑 {amountPart} — {purchase.Label} ({purchase.CategoryName})";
+
+        if (!string.IsNullOrWhiteSpace(purchase.Comment))
+            line += $" · {purchase.Comment}";
+
+        return line;
     }
 }

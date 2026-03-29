@@ -1,20 +1,47 @@
 using MyMoneyTrackingBot.Bot.ApiClient;
 using MyMoneyTrackingBot.Bot.ApiClient.Models;
+using MyMoneyTrackingBot.Bot.MessageParsing;
+using MyMoneyTrackingBot.Bot.Sessions;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 
 namespace MyMoneyTrackingBot.Bot.Handlers;
 
-public sealed partial class UpdateHandler
+public sealed class PurchaseHandler : CommandHandler
 {
-    private async Task HandlePurchases(
+    private readonly ITelegramBotClient botClient;
+    private readonly IApiClient apiClient;
+    private readonly RegexMessageParser parser;
+    private readonly IBudgetCreationSessionStore sessionStore;
+    private readonly ILogger<PurchaseHandler> logger;
+
+    public PurchaseHandler(
+        ITelegramBotClient botClient,
+        IApiClient apiClient,
+        RegexMessageParser parser,
+        IBudgetCreationSessionStore sessionStore,
+        ILogger<PurchaseHandler> logger)
+    {
+        this.botClient = botClient;
+        this.apiClient = apiClient;
+        this.parser = parser;
+        this.sessionStore = sessionStore;
+        this.logger = logger;
+    }
+
+    // null = free-text fallback; skips if a budget-creation session is active
+    public override string? CommandPrefix => null;
+
+    public override async Task HandleMessage(
         Message message,
         User from,
-        string text,
         bool isPrivate,
         CancellationToken ct)
     {
-        var lines = this.parser.Parse(text);
+        if (this.sessionStore.TryGet(from.Id, message.Chat.Id, out _))
+            return;
+
+        var lines = this.parser.Parse(message.Text!);
 
         if (lines.Count == 0)
             return;
@@ -38,8 +65,7 @@ public sealed partial class UpdateHandler
                         TelegramMessageId: message.MessageId),
                     ct: ct);
 
-                var confirmation = BuildConfirmationLine(purchase);
-                confirmations.Add(confirmation);
+                confirmations.Add(BuildConfirmationLine(purchase));
             }
             catch (ApiException ex) when (ex.StatusCode == 422)
             {

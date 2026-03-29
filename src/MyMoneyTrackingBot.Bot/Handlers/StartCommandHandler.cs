@@ -3,10 +3,20 @@ using Telegram.Bot.Types;
 
 namespace MyMoneyTrackingBot.Bot.Handlers;
 
-public sealed partial class UpdateHandler
+public sealed class StartCommandHandler : CommandHandler
 {
-    private async Task HandleStart(
+    private readonly ITelegramBotClient botClient;
+
+    public StartCommandHandler(ITelegramBotClient botClient)
+    {
+        this.botClient = botClient;
+    }
+
+    public override string CommandPrefix => "/start";
+
+    public override async Task HandleMessage(
         Message message,
+        User from,
         bool isPrivate,
         CancellationToken ct)
     {

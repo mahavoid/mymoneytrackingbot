@@ -6,11 +6,33 @@ using Telegram.Bot.Types.ReplyMarkups;
 
 namespace MyMoneyTrackingBot.Bot.Handlers;
 
-public sealed partial class UpdateHandler
+public sealed class SetBudgetCommandHandler : CommandHandler
 {
-    private async Task HandleSetBudget(
+    private const string CallbackPrefix = "setbudget:";
+
+    private readonly ITelegramBotClient botClient;
+    private readonly IApiClient apiClient;
+    private readonly ILogger<SetBudgetCommandHandler> logger;
+
+    public SetBudgetCommandHandler(
+        ITelegramBotClient botClient,
+        IApiClient apiClient,
+        ILogger<SetBudgetCommandHandler> logger)
+    {
+        this.botClient = botClient;
+        this.apiClient = apiClient;
+        this.logger = logger;
+    }
+
+    public override string CommandPrefix => "/setbudget";
+
+    public override bool CanHandleCallback(string callbackData) =>
+        callbackData.StartsWith(CallbackPrefix, StringComparison.Ordinal);
+
+    public override async Task HandleMessage(
         Message message,
         User from,
+        bool isPrivate,
         CancellationToken ct)
     {
         IReadOnlyList<BudgetResponse> budgets;
@@ -54,12 +76,16 @@ public sealed partial class UpdateHandler
             cancellationToken: ct);
     }
 
-    private async Task HandleSetBudgetCallback(
+    public override async Task HandleCallback(
         Message message,
         User from,
-        Guid budgetId,
+        string callbackData,
         CancellationToken ct)
     {
+        var budgetIdStr = callbackData[CallbackPrefix.Length..];
+        if (!Guid.TryParse(budgetIdStr, out var budgetId))
+            return;
+
         try
         {
             await this.apiClient.SetActiveBudget(
@@ -115,14 +141,14 @@ public sealed partial class UpdateHandler
         }
     }
 
-    private static InlineKeyboardMarkup BuildBudgetSelectionKeyboard(IReadOnlyList<BudgetResponse> budgets)
+    private InlineKeyboardMarkup BuildBudgetSelectionKeyboard(IReadOnlyList<BudgetResponse> budgets)
     {
         var buttons = budgets
             .Select(b => new[]
             {
                 InlineKeyboardButton.WithCallbackData(
                     text: $"{b.Name} ({b.Currency})",
-                    callbackData: $"{SetBudgetCallbackPrefix}{b.Id}")
+                    callbackData: $"{CallbackPrefix}{b.Id}")
             })
             .ToArray();
 
