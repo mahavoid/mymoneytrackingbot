@@ -17,7 +17,7 @@ public interface IPurchaseService
         long telegramMessageId,
         CancellationToken ct = default);
 
-    Task<int> DeletePurchaseByMessage(
+    Task<IReadOnlyList<PurchaseDto>> DeletePurchaseByMessage(
         long telegramChatId,
         long referencedMessageId,
         long requestingTelegramUserId,

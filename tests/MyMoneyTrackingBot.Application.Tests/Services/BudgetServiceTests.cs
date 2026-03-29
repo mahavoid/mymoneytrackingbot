@@ -88,7 +88,8 @@ public sealed class BudgetServiceTests
         var result = await this.sut.CreateBudget(
             telegramUserId: 100L,
             name: "Family",
-            currency: "EUR");
+            currency: "EUR",
+            isPersonal: false);
 
         // Assert
         result.Name.Should().Be("Family");
@@ -110,7 +111,8 @@ public sealed class BudgetServiceTests
         await this.sut.CreateBudget(
             telegramUserId: 100L,
             name: "Family",
-            currency: "EUR");
+            currency: "EUR",
+            isPersonal: false);
 
         // Assert
         await this.budgetRepository.Received(1).AddMember(
@@ -133,7 +135,8 @@ public sealed class BudgetServiceTests
         var act = () => this.sut.CreateBudget(
             telegramUserId: 100L,
             name: "Family",
-            currency: "EUR");
+            currency: "EUR",
+            isPersonal: false);
 
         // Assert
         await act.Should().ThrowAsync<UserNotFoundException>();
@@ -158,7 +161,8 @@ public sealed class BudgetServiceTests
         var act = () => this.sut.CreateBudget(
             telegramUserId: 100L,
             name: "Family",
-            currency: "EUR");
+            currency: "EUR",
+            isPersonal: false);
 
         // Assert
         await act.Should().ThrowAsync<InvalidOperationException>();
@@ -318,10 +322,38 @@ public sealed class BudgetServiceTests
     // ── SetActiveBudgetForChat ───────────────────────────────────────────
 
     [Fact]
+    public async Task CreateBudget_WithIsPersonalTrue_CreatesPersonalBudget()
+    {
+        // Arrange
+        this.userRepository
+            .GetByTelegramUserId(
+                telegramUserId: 100L,
+                ct: Arg.Any<CancellationToken>())
+            .Returns(OwnerUser.Some());
+
+        // Act
+        var result = await this.sut.CreateBudget(
+            telegramUserId: 100L,
+            name: "Personal",
+            currency: "EUR",
+            isPersonal: true);
+
+        // Assert
+        result.Name.Should().Be("Personal");
+        await this.budgetRepository.Received(1).Create(
+            budget: Arg.Is<Budget>(b => b.IsPersonal),
+            ct: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task SetActiveBudgetForChat_CallsSetActiveBudget_WhenUserIsMember()
     {
         // Arrange — private chat requires a personal budget
-        var budget = Budget.CreatePersonal(ownerId: OwnerUser.Id);
+        var budget = Budget.Create(
+            ownerId: OwnerUser.Id,
+            name: "Personal",
+            currency: "EUR",
+            isPersonal: true);
         this.chatRepository
             .GetByTelegramChatId(
                 telegramChatId: 999L,
@@ -482,7 +514,11 @@ public sealed class BudgetServiceTests
             isGroup: true,
             title: Option.None<string>(),
             activeBudgetId: Option.None<Guid>());
-        var personalBudget = Budget.CreatePersonal(ownerId: OwnerUser.Id);
+        var personalBudget = Budget.Create(
+            ownerId: OwnerUser.Id,
+            name: "Personal",
+            currency: "EUR",
+            isPersonal: true);
         this.chatRepository
             .GetByTelegramChatId(
                 telegramChatId: 999L,

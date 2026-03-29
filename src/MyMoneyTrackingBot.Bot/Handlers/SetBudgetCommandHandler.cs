@@ -6,11 +6,33 @@ using Telegram.Bot.Types.ReplyMarkups;
 
 namespace MyMoneyTrackingBot.Bot.Handlers;
 
-public sealed partial class UpdateHandler
+public sealed class SetBudgetCommandHandler : CommandHandler
 {
-    private async Task HandleSetBudget(
+    private const string CallbackPrefix = "setbudget:";
+
+    private readonly ITelegramBotClient botClient;
+    private readonly IApiClient apiClient;
+    private readonly ILogger<SetBudgetCommandHandler> logger;
+
+    public SetBudgetCommandHandler(
+        ITelegramBotClient botClient,
+        IApiClient apiClient,
+        ILogger<SetBudgetCommandHandler> logger)
+    {
+        this.botClient = botClient;
+        this.apiClient = apiClient;
+        this.logger = logger;
+    }
+
+    public override string CommandPrefix => "/setbudget";
+
+    public override bool CanHandleCallback(string callbackData) =>
+        callbackData.StartsWith(CallbackPrefix, StringComparison.Ordinal);
+
+    public override async Task HandleMessage(
         Message message,
         User from,
+        bool isPrivate,
         CancellationToken ct)
     {
         IReadOnlyList<BudgetResponse> budgets;
@@ -39,7 +61,7 @@ public sealed partial class UpdateHandler
         {
             await this.botClient.SendMessage(
                 chatId: message.Chat.Id,
-                text: "⚠️ You have no budgets yet. Record a purchase first.",
+                text: "⚠️ You have no budgets yet. Use /createbudget to create one.",
                 replyParameters: message.MessageId,
                 cancellationToken: ct);
             return;
@@ -54,41 +76,16 @@ public sealed partial class UpdateHandler
             cancellationToken: ct);
     }
 
-    private async Task HandleCallbackQuery(
-        CallbackQuery callbackQuery,
+    public override async Task HandleCallback(
+        Message message,
+        User from,
+        string callbackData,
         CancellationToken ct)
     {
-        var data = callbackQuery.Data ?? string.Empty;
-        var message = callbackQuery.Message;
-        var from = callbackQuery.From;
-
-        await this.botClient.AnswerCallbackQuery(
-            callbackQueryId: callbackQuery.Id,
-            cancellationToken: ct);
-
-        if (message is null)
-            return;
-
-        if (!data.StartsWith(SetBudgetCallbackPrefix, StringComparison.Ordinal))
-            return;
-
-        var budgetIdStr = data[SetBudgetCallbackPrefix.Length..];
+        var budgetIdStr = callbackData[CallbackPrefix.Length..];
         if (!Guid.TryParse(budgetIdStr, out var budgetId))
             return;
 
-        await this.HandleSetBudgetCallback(
-            message: message,
-            from: from,
-            budgetId: budgetId,
-            ct: ct);
-    }
-
-    private async Task HandleSetBudgetCallback(
-        Message message,
-        User from,
-        Guid budgetId,
-        CancellationToken ct)
-    {
         try
         {
             await this.apiClient.SetActiveBudget(
@@ -144,14 +141,14 @@ public sealed partial class UpdateHandler
         }
     }
 
-    private static InlineKeyboardMarkup BuildBudgetSelectionKeyboard(IReadOnlyList<BudgetResponse> budgets)
+    private InlineKeyboardMarkup BuildBudgetSelectionKeyboard(IReadOnlyList<BudgetResponse> budgets)
     {
         var buttons = budgets
             .Select(b => new[]
             {
                 InlineKeyboardButton.WithCallbackData(
                     text: $"{b.Name} ({b.Currency})",
-                    callbackData: $"{SetBudgetCallbackPrefix}{b.Id}")
+                    callbackData: $"{CallbackPrefix}{b.Id}")
             })
             .ToArray();
 

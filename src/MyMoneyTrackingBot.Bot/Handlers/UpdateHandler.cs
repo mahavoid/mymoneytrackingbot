@@ -1,6 +1,6 @@
 using MyMoneyTrackingBot.Bot.ApiClient;
 using MyMoneyTrackingBot.Bot.ApiClient.Models;
-using MyMoneyTrackingBot.Bot.MessageParsing;
+using MyMoneyTrackingBot.Bot.Sessions;
 using Serilog.Context;
 using Telegram.Bot;
 using Telegram.Bot.Types;
@@ -8,28 +8,25 @@ using Telegram.Bot.Types.Enums;
 
 namespace MyMoneyTrackingBot.Bot.Handlers;
 
-public sealed partial class UpdateHandler
+public sealed class UpdateHandler
 {
-    private const string StartCommand = "/start";
-    private const string DeleteCommand = "/delete";
-    private const string SetBudgetCommand = "/setbudget";
-    private const string SetBudgetCallbackPrefix = "setbudget:";
-    private const string SetCurrencyCommand = "/setcurrency";
-
+    private readonly IReadOnlyList<CommandHandler> handlers;
     private readonly IApiClient apiClient;
     private readonly ITelegramBotClient botClient;
-    private readonly RegexMessageParser parser;
+    private readonly IBudgetCreationSessionStore sessionStore;
     private readonly ILogger<UpdateHandler> logger;
 
     public UpdateHandler(
+        IReadOnlyList<CommandHandler> handlers,
         IApiClient apiClient,
         ITelegramBotClient botClient,
-        RegexMessageParser parser,
+        IBudgetCreationSessionStore sessionStore,
         ILogger<UpdateHandler> logger)
     {
+        this.handlers = handlers;
         this.apiClient = apiClient;
         this.botClient = botClient;
-        this.parser = parser;
+        this.sessionStore = sessionStore;
         this.logger = logger;
     }
 
@@ -65,45 +62,30 @@ public sealed partial class UpdateHandler
         if (message.Text is not { } text)
             return;
 
-        if (text.StartsWith(StartCommand, StringComparison.OrdinalIgnoreCase))
+        if (text.StartsWith('/'))
         {
-            await this.HandleStart(
+            var handler = this.handlers.FirstOrDefault(h =>
+                h.CommandPrefix is not null &&
+                text.StartsWith(h.CommandPrefix, StringComparison.OrdinalIgnoreCase));
+
+            if (handler is not null)
+                await handler.HandleMessage(
+                    message: message,
+                    from: from,
+                    isPrivate: isPrivate,
+                    ct: ct);
+            else
+                this.sessionStore.Remove(from.Id, message.Chat.Id);
+
+            return;
+        }
+
+        foreach (var handler in this.handlers.Where(h => h.CommandPrefix is null))
+            await handler.HandleMessage(
                 message: message,
+                from: from,
                 isPrivate: isPrivate,
                 ct: ct);
-        }
-        else if (text.StartsWith(DeleteCommand, StringComparison.OrdinalIgnoreCase))
-        {
-            await this.HandleDelete(
-                message: message,
-                from: from,
-                isPrivate: isPrivate,
-                ct: ct);
-        }
-        else if (text.StartsWith(SetBudgetCommand, StringComparison.OrdinalIgnoreCase))
-        {
-            await this.HandleSetBudget(
-                message: message,
-                from: from,
-                ct: ct);
-        }
-        else if (text.StartsWith(SetCurrencyCommand, StringComparison.OrdinalIgnoreCase))
-        {
-            await this.HandleSetCurrency(
-                message: message,
-                from: from,
-                text: text,
-                ct: ct);
-        }
-        else if (!text.StartsWith('/'))
-        {
-            await this.HandlePurchases(
-                message: message,
-                from: from,
-                text: text,
-                isPrivate: isPrivate,
-                ct: ct);
-        }
     }
 
     private async Task EnsureUser(
@@ -128,5 +110,29 @@ public sealed partial class UpdateHandler
                 message: "Failed to ensure user {TelegramUserId}",
                 from.Id);
         }
+    }
+
+    private async Task HandleCallbackQuery(
+        CallbackQuery callbackQuery,
+        CancellationToken ct)
+    {
+        var data = callbackQuery.Data ?? string.Empty;
+        var message = callbackQuery.Message;
+        var from = callbackQuery.From;
+
+        await this.botClient.AnswerCallbackQuery(
+            callbackQueryId: callbackQuery.Id,
+            cancellationToken: ct);
+
+        if (message is null)
+            return;
+
+        var handler = this.handlers.FirstOrDefault(h => h.CanHandleCallback(data));
+        if (handler is not null)
+            await handler.HandleCallback(
+                message: message,
+                from: from,
+                callbackData: data,
+                ct: ct);
     }
 }

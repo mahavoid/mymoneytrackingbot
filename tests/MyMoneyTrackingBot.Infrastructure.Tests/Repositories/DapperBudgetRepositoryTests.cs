@@ -41,7 +41,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
         await using var ctx = await this.BeginAsync();
         var user = await CreateUserAsync(ctx);
         var budgetRepo = ctx.Resolve<IBudgetRepository>();
-        var created = await budgetRepo.Create(budget: Budget.CreatePersonal(ownerId: user.Id));
+        var created = await budgetRepo.Create(budget: Budget.Create(ownerId: user.Id, name: "Personal", currency: "EUR", isPersonal: true));
 
         // Act
         var result = await budgetRepo.GetById(id: created.Id);
@@ -76,7 +76,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
         await using var ctx = await this.BeginAsync();
         var user = await CreateUserAsync(ctx);
         var budgetRepo = ctx.Resolve<IBudgetRepository>();
-        var budget = await budgetRepo.Create(budget: Budget.CreatePersonal(ownerId: user.Id));
+        var budget = await budgetRepo.Create(budget: Budget.Create(ownerId: user.Id, name: "Personal", currency: "EUR", isPersonal: true));
         var member = BudgetMember.CreateOwner(
             budgetId: budget.Id,
             userId: user.Id);
@@ -105,7 +105,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
         var owner = await CreateUserAsync(ctx);
         var contributor = await CreateUserAsync(ctx);
         var budgetRepo = ctx.Resolve<IBudgetRepository>();
-        var budget = await budgetRepo.Create(budget: Budget.CreatePersonal(ownerId: owner.Id));
+        var budget = await budgetRepo.Create(budget: Budget.Create(ownerId: owner.Id, name: "Personal", currency: "EUR", isPersonal: true));
         await budgetRepo.AddMember(member: BudgetMember.CreateOwner(budgetId: budget.Id, userId: owner.Id));
         await budgetRepo.AddMember(member: BudgetMember.CreateContributor(budgetId: budget.Id, userId: contributor.Id));
 
@@ -127,7 +127,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
         await using var ctx = await this.BeginAsync();
         var user = await CreateUserAsync(ctx);
         var budgetRepo = ctx.Resolve<IBudgetRepository>();
-        var budget = await budgetRepo.Create(budget: Budget.CreatePersonal(ownerId: user.Id));
+        var budget = await budgetRepo.Create(budget: Budget.Create(ownerId: user.Id, name: "Personal", currency: "EUR", isPersonal: true));
         await budgetRepo.AddMember(member: BudgetMember.CreateOwner(budgetId: budget.Id, userId: user.Id));
 
         // Act
@@ -148,7 +148,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
         await using var ctx = await this.BeginAsync();
         var user = await CreateUserAsync(ctx);
         var budgetRepo = ctx.Resolve<IBudgetRepository>();
-        var budget = await budgetRepo.Create(budget: Budget.CreatePersonal(ownerId: user.Id));
+        var budget = await budgetRepo.Create(budget: Budget.Create(ownerId: user.Id, name: "Personal", currency: "EUR", isPersonal: true));
 
         // Act — user is NOT added as member
         var result = await budgetRepo.IsMember(
@@ -168,7 +168,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
         await using var ctx = await this.BeginAsync();
         var user = await CreateUserAsync(ctx);
         var budgetRepo = ctx.Resolve<IBudgetRepository>();
-        var created = await budgetRepo.Create(budget: Budget.CreatePersonal(ownerId: user.Id));
+        var created = await budgetRepo.Create(budget: Budget.Create(ownerId: user.Id, name: "Personal", currency: "EUR", isPersonal: true));
 
         // Act
         var result = await budgetRepo.GetPersonalBudgetForUser(userId: user.Id);
@@ -206,7 +206,7 @@ public sealed class DapperBudgetRepositoryTests(PostgreSqlContainerFixture fixtu
         var budgetRepo = ctx.Resolve<IBudgetRepository>();
         var chatRepo = ctx.Resolve<IChatRepository>();
 
-        var budget = await budgetRepo.Create(budget: Budget.CreatePersonal(ownerId: user.Id));
+        var budget = await budgetRepo.Create(budget: Budget.Create(ownerId: user.Id, name: "Personal", currency: "EUR", isPersonal: true));
 
         var chat = await chatRepo.Upsert(
             telegramChatId: NextId(),

@@ -262,7 +262,8 @@ paths:
       description: >
         Creates a named budget for the specified user. The user automatically
         becomes the budget owner. Currency must be a valid ISO 4217 code
-        (e.g. `USD`, `EUR`).
+        (e.g. `USD`, `EUR`). `isPersonal` must be provided — the bot sets it
+        based on chat type (private → true, group → false).
       tags: [Budgets]
       requestBody:
         required: true
@@ -274,6 +275,7 @@ paths:
               telegramUserId: 123456789
               name: "Family"
               currency: "EUR"
+              isPersonal: false
       responses:
         '201':
           description: Budget created
@@ -549,7 +551,7 @@ components:
 
     CreateBudgetRequest:
       type: object
-      required: [telegramUserId, name, currency]
+      required: [telegramUserId, name, currency, isPersonal]
       properties:
         telegramUserId:
           type: integer
@@ -564,6 +566,12 @@ components:
           type: string
           pattern: '^[A-Z]{3}$'
           description: ISO 4217 currency code (e.g. USD, EUR, GBP)
+        isPersonal:
+          type: boolean
+          description: >
+            true for personal budgets (private chat use only);
+            false for shared budgets (group chat use only).
+            Determined by the bot from the chat type — private → true, group → false.
 
     SetUserDefaultCurrencyRequest:
       type: object
@@ -696,8 +704,9 @@ components:
         isPersonal:
           type: boolean
           description: >
-            true for auto-created personal budgets (private chats only);
-            false for manually created shared budgets (group chats only).
+            true for personal budgets (private chats only);
+            false for shared budgets (group chats only).
+            Set at creation time via /createbudget — determined automatically from the chat type.
 
     BudgetSummaryDto:
       type: object

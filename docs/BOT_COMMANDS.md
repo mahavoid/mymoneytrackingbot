@@ -9,6 +9,7 @@ This document describes every command and message pattern the bot understands, t
 1. [Message Format for Recording Purchases](#message-format-for-recording-purchases)
 2. [MVP Commands](#mvp-commands)
    - [/start](#start)
+   - [/createbudget](#createbudget)
    - [/delete](#delete)
    - [/setbudget](#setbudget)
    - [/setcurrency](#setcurrency)
@@ -177,7 +178,7 @@ Lines starting with # are ignored (useful for notes in group chats):
 To delete a purchase, reply to the original message with:
   /delete
 
-Your personal budget is created automatically on your first purchase.
+Use /createbudget to set up a personal budget before recording purchases.
 ```
 
 **Bot reply (group chat):**
@@ -189,11 +190,79 @@ To record a purchase, send:
 
 To delete a purchase, reply to the original message with:
   /delete
+
+Use /createbudget to create a budget for this chat.
+Use /setbudget to switch which budget this chat records to.
 ```
 
 **Notes:**
 - No API call is made for the greeting reply itself. This is a purely local response.
 - `POST /users/ensure` is called because **every message** (including `/start`) triggers it — this keeps the user record current and registers `personal_chat_id` when the message is from a private chat.
+
+---
+
+### `/createbudget`
+
+**Available in:** private chat, group chat
+**Phase:** MVP
+
+Creates a new budget and sets it as the active budget for the current chat via a multi-step questionnaire.
+
+**Usage:**
+```
+/createbudget
+```
+
+**Step 1 — Bot asks for a name:**
+```
+What should I call this budget? (max 100 characters)
+```
+
+**Step 2 — User replies with a name; bot asks for currency:**
+```
+Got it. What currency? Enter a 3-letter code (e.g. EUR, USD, GBP):
+```
+
+**Step 3 — User replies with currency; bot shows confirmation:**
+```
+Create budget "My Budget" (USD)?
+  [ ✅ Create ]  [ ❌ Cancel ]
+```
+
+**On Create:**
+```
+✅ Budget "My Budget" (USD) created and set as active.
+```
+
+**On Cancel:**
+```
+Budget creation cancelled.
+```
+
+**Failure replies:**
+
+| Situation | Reply |
+|---|---|
+| Name is empty or longer than 100 characters | `⚠️ Budget name must be between 1 and 100 characters. Please try again:` |
+| Currency is not exactly 3 ASCII letters | `⚠️ Currency must be a 3-letter ISO 4217 code (e.g. EUR, USD, GBP). Please try again:` |
+| Session expired before confirm tap | `Session expired. Use /createbudget to start again.` |
+| API returns 400 | `⚠️ Invalid budget details. Please try /createbudget again.` |
+| API returns 404 | `⚠️ User not found. Please send /start first.` |
+| API returns 422 | `⚠️ This budget type doesn't match the chat type.` |
+| API or server error | `❌ Something went wrong. Please try again later.` |
+
+**Notes:**
+- `IsPersonal` is determined automatically from the chat type — private chat → `true`, group chat → `false`.
+- Sending any slash command during the questionnaire cancels it silently (session is removed, the slash command is processed normally).
+- Session state is held in memory; it is lost if the bot restarts.
+- Double-tapping ✅ Create is safe: the second tap finds no session and replies with "Session expired" without creating a duplicate budget.
+
+**Sequence:**
+1. Bot detects `/createbudget`; stores session `{AwaitingName, IsGroup}`; sends name prompt
+2. User sends a name; bot validates (1–100 chars), updates session to `{AwaitingCurrency, Name=x}`; sends currency prompt
+3. User sends a currency; bot validates (3 ASCII letters), updates session; sends confirmation keyboard
+4. User taps ✅ Create: bot removes session; calls `POST /budgets` with `{ name, currency, isPersonal }`; calls `PUT /chats/{id}/active-budget`; edits message with success text
+5. User taps ❌ Cancel: bot removes session; edits message with cancelled text
 
 ---
 
@@ -279,7 +348,7 @@ Which budget should be active for this chat?
 | User is not a member of the selected budget | `⛔ You don't have access to that budget.` |
 | Budget type does not match chat type | `⚠️ This budget type doesn't match the chat type.` |
 | Budget not found | `⚠️ Budget not found.` |
-| No budgets found for user | `⚠️ You have no budgets yet. Record a purchase first.` |
+| No budgets found for user | `⚠️ You have no budgets yet. Use /createbudget to create one.` |
 | API or server error | `❌ Something went wrong. Please try again later.` |
 
 **Budget type rules enforced on selection:**
@@ -418,8 +487,12 @@ CSV columns: `date`, `amount`, `currency`, `label`, `category`, `recorded_by`
 | `message` — `/delete` command **without** `reply_to_message` | Any chat | Reply with usage hint |
 | `message` — `/setbudget` command | Any chat | Fetch user's budgets via `GET /budgets`; present inline keyboard |
 | `message` — `/setcurrency <CODE>` command | Any chat | Call `PUT /users/{telegramUserId}/default-currency`; reply with success or error |
+| `message` — `/createbudget` command | Any chat | Start questionnaire session; send name prompt |
+| `message` — free text during active `/createbudget` session | Any chat | Advance questionnaire (validate name or currency); on final step send confirmation keyboard |
 | `message` — any message from any chat | Any chat | Call `POST /users/ensure` (with `personalChatId` when from a private chat) to ensure the user record exists |
 | `callback_query` — `setbudget:<budgetId>` | Any chat | Call `PUT /chats/{telegramChatId}/active-budget`; edit the keyboard message with result |
+| `callback_query` — `createbudgetconfirm` | Any chat | Call `POST /budgets` + `PUT /chats/{id}/active-budget`; edit message with success text |
+| `callback_query` — `createbudgetcancel` | Any chat | Remove session; edit message with cancelled text |
 | All other update types | — | Silently ignored; no reply sent |
 
 ---
@@ -443,6 +516,7 @@ The following commands should be registered with [@BotFather](https://t.me/BotFa
 **Current command list:**
 ```
 start - Get started and learn how to use the bot
+createbudget - Create a new budget for this chat
 delete - Delete a purchase (reply to its message)
 setbudget - Switch the active budget for this chat
 setcurrency - Set your default currency (e.g. /setcurrency RUB)
@@ -451,6 +525,7 @@ setcurrency - Set your default currency (e.g. /setcurrency RUB)
 **Full command list (register after Phase 5):**
 ```
 start - Get started and learn how to use the bot
+createbudget - Create a new budget for this chat
 delete - Delete a purchase (reply to its message)
 setbudget - Switch the active budget for this chat
 setcurrency - Set your default currency (e.g. /setcurrency RUB)

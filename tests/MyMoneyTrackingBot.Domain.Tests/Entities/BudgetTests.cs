@@ -51,15 +51,30 @@ public class BudgetTests
     }
 
     [Fact]
-    public void CreatePersonal_HasDefaultNameAndCurrency()
+    public void Create_DefaultsIsPersonalToFalse()
     {
         // Act
-        var budget = Budget.CreatePersonal(OwnerId);
+        var budget = Budget.Create(
+            ownerId: OwnerId,
+            name: "Work",
+            currency: "USD");
 
         // Assert
-        budget.Name.Should().Be(Budget.DefaultPersonalName);
-        budget.Currency.Should().Be(Budget.DefaultCurrency);
-        budget.OwnerId.Should().Be(OwnerId);
+        budget.IsPersonal.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Create_WithIsPersonalTrue_SetsIsPersonalTrue()
+    {
+        // Act
+        var budget = Budget.Create(
+            ownerId: OwnerId,
+            name: "Personal",
+            currency: "EUR",
+            isPersonal: true);
+
+        // Assert
+        budget.IsPersonal.Should().BeTrue();
     }
 
     [Fact]

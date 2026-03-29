@@ -1,9 +1,11 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using MyMoneyTrackingBot.Bot.ApiClient;
 using MyMoneyTrackingBot.Bot.ApiClient.Models;
 using MyMoneyTrackingBot.Bot.Handlers;
 using MyMoneyTrackingBot.Bot.MessageParsing;
+using MyMoneyTrackingBot.Bot.Sessions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Telegram.Bot;
@@ -11,6 +13,7 @@ using Telegram.Bot.Requests;
 using Telegram.Bot.Requests.Abstractions;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
+using Telegram.Bot.Types.ReplyMarkups;
 
 namespace MyMoneyTrackingBot.Bot.Tests.Handlers;
 
@@ -18,8 +21,8 @@ public sealed class UpdateHandlerTests
 {
     private readonly IApiClient apiClient = Substitute.For<IApiClient>();
     private readonly ITelegramBotClient botClient = Substitute.For<ITelegramBotClient>();
-    private readonly ILogger<UpdateHandler> logger = Substitute.For<ILogger<UpdateHandler>>();
     private readonly RegexMessageParser parser = new();
+    private readonly IBudgetCreationSessionStore sessionStore = new BudgetCreationSessionStore();
     private readonly UpdateHandler sut;
 
     private static readonly UserResponse DefaultUserResponse = new(
@@ -27,6 +30,13 @@ public sealed class UpdateHandlerTests
         TelegramUserId: 100L,
         TelegramUsername: "testuser",
         PersonalChatId: 999L,
+        CreatedAt: DateTimeOffset.UtcNow);
+
+    private static readonly BudgetResponse DefaultBudgetResponse = new(
+        Id: Guid.NewGuid(),
+        Name: "My Budget",
+        OwnerId: Guid.NewGuid(),
+        Currency: "EUR",
         CreatedAt: DateTimeOffset.UtcNow);
 
     private static readonly PurchaseResponse DefaultPurchaseResponse = new(
@@ -47,11 +57,13 @@ public sealed class UpdateHandlerTests
 
     public UpdateHandlerTests()
     {
-        this.sut = new UpdateHandler(
+        this.sut = new UpdateHandlerFactory(
             apiClient: this.apiClient,
             botClient: this.botClient,
             parser: this.parser,
-            logger: this.logger);
+            sessionStore: this.sessionStore,
+            loggerFactory: NullLoggerFactory.Instance)
+            .Create();
 
         this.apiClient
             .EnsureUser(
@@ -70,6 +82,18 @@ public sealed class UpdateHandlerTests
                 request: Arg.Any<SendMessageRequest>(),
                 cancellationToken: Arg.Any<CancellationToken>())
             .Returns(new Message());
+
+        this.botClient
+            .SendRequest(
+                request: Arg.Any<EditMessageTextRequest>(),
+                cancellationToken: Arg.Any<CancellationToken>())
+            .Returns(new Message());
+
+        this.botClient
+            .SendRequest(
+                request: Arg.Any<AnswerCallbackQueryRequest>(),
+                cancellationToken: Arg.Any<CancellationToken>())
+            .Returns(true);
     }
 
     // -------------------------------------------------------------------------
@@ -390,20 +414,79 @@ public sealed class UpdateHandlerTests
     }
 
     [Fact]
-    public async Task Handle_DeleteCommandWithReply_CallsDeletePurchaseByMessage()
+    public async Task Handle_DeleteCommandWithReply_SendsConfirmationPromptWithoutCallingApi()
     {
-        this.apiClient
-            .DeletePurchaseByMessage(
-                request: Arg.Any<DeletePurchaseByMessageRequest>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(new DeletePurchasesResponse(DeletedCount: 1));
-
         var update = BuildUpdateWithReply(
             userId: 100L,
             chatId: 999L,
             chatType: ChatType.Private,
             text: "/delete",
             referencedMessageId: 42);
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<SendMessageRequest>(
+                    r => r.Text.Contains("Are you sure")),
+                cancellationToken: Arg.Any<CancellationToken>());
+
+        await this.apiClient
+            .DidNotReceive()
+            .DeletePurchaseByMessage(
+                request: Arg.Any<DeletePurchaseByMessageRequest>(),
+                ct: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_DeleteCommandWithReply_ConfirmationPromptContainsCorrectCallbackData()
+    {
+        var update = BuildUpdateWithReply(
+            userId: 100L,
+            chatId: 999L,
+            chatType: ChatType.Private,
+            text: "/delete",
+            referencedMessageId: 42);
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        var sentRequest = this.botClient
+            .ReceivedCalls()
+            .Select(c => c.GetArguments()[0] as SendMessageRequest)
+            .FirstOrDefault(r => r?.Text.Contains("Are you sure") == true);
+
+        sentRequest.Should().NotBeNull();
+
+        var keyboard = sentRequest!.ReplyMarkup as InlineKeyboardMarkup;
+        keyboard.Should().NotBeNull();
+
+        var allButtons = keyboard!.InlineKeyboard.SelectMany(row => row).ToList();
+        allButtons.Should().Contain(btn => btn.CallbackData == "deleteconfirm:42:100:0");
+        allButtons.Should().Contain(btn => btn.CallbackData == "deletecancel");
+    }
+
+    // -------------------------------------------------------------------------
+    // Delete confirm callback
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Handle_DeleteConfirmCallback_CallsDeletePurchaseByMessageWithCorrectParameters()
+    {
+        this.apiClient
+            .DeletePurchaseByMessage(
+                request: Arg.Any<DeletePurchaseByMessageRequest>(),
+                ct: Arg.Any<CancellationToken>())
+            .Returns(new DeletePurchasesResponse(DeletedPurchases: [DefaultPurchaseResponse]));
+
+        var update = BuildCallbackUpdate(
+            userId: 100L,
+            chatId: 999L,
+            callbackData: "deleteconfirm:42:100:0");
 
         await this.sut.Handle(
             update: update,
@@ -415,25 +498,24 @@ public sealed class UpdateHandlerTests
                 request: Arg.Is<DeletePurchaseByMessageRequest>(
                     r => r.TelegramChatId == 999L
                       && r.ReferencedMessageId == 42L
-                      && r.RequestingTelegramUserId == 100L),
+                      && r.RequestingTelegramUserId == 100L
+                      && !r.IsAdmin),
                 ct: Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_DeleteCommandWithSinglePurchase_RepliesWithSingularMessage()
+    public async Task Handle_DeleteConfirmCallback_WithSinglePurchase_EditsMessageWithSingularText()
     {
         this.apiClient
             .DeletePurchaseByMessage(
                 request: Arg.Any<DeletePurchaseByMessageRequest>(),
                 ct: Arg.Any<CancellationToken>())
-            .Returns(new DeletePurchasesResponse(DeletedCount: 1));
+            .Returns(new DeletePurchasesResponse(DeletedPurchases: [DefaultPurchaseResponse]));
 
-        var update = BuildUpdateWithReply(
+        var update = BuildCallbackUpdate(
             userId: 100L,
             chatId: 999L,
-            chatType: ChatType.Private,
-            text: "/delete",
-            referencedMessageId: 42);
+            callbackData: "deleteconfirm:42:100:0");
 
         await this.sut.Handle(
             update: update,
@@ -442,26 +524,51 @@ public sealed class UpdateHandlerTests
         await this.botClient
             .Received(1)
             .SendRequest(
-                request: Arg.Is<SendMessageRequest>(
+                request: Arg.Is<EditMessageTextRequest>(
                     r => r.Text == "🗑 Purchase deleted."),
                 cancellationToken: Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_DeleteCommandWithMultiplePurchases_RepliesWithPluralMessage()
+    public async Task Handle_DeleteConfirmCallback_WithMultiplePurchases_EditsMessageWithPluralText()
     {
         this.apiClient
             .DeletePurchaseByMessage(
                 request: Arg.Any<DeletePurchaseByMessageRequest>(),
                 ct: Arg.Any<CancellationToken>())
-            .Returns(new DeletePurchasesResponse(DeletedCount: 3));
+            .Returns(new DeletePurchasesResponse(
+                DeletedPurchases: [DefaultPurchaseResponse, DefaultPurchaseResponse, DefaultPurchaseResponse]));
 
-        var update = BuildUpdateWithReply(
+        var update = BuildCallbackUpdate(
             userId: 100L,
             chatId: 999L,
-            chatType: ChatType.Private,
-            text: "/delete",
-            referencedMessageId: 42);
+            callbackData: "deleteconfirm:42:100:0");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<EditMessageTextRequest>(
+                    r => r.Text == "🗑 3 purchases deleted."),
+                cancellationToken: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_DeleteConfirmCallback_SendsDeletedPurchaseDetailsAsNewMessage()
+    {
+        this.apiClient
+            .DeletePurchaseByMessage(
+                request: Arg.Any<DeletePurchaseByMessageRequest>(),
+                ct: Arg.Any<CancellationToken>())
+            .Returns(new DeletePurchasesResponse(DeletedPurchases: [DefaultPurchaseResponse]));
+
+        var update = BuildCallbackUpdate(
+            userId: 100L,
+            chatId: 999L,
+            callbackData: "deleteconfirm:42:100:0");
 
         await this.sut.Handle(
             update: update,
@@ -471,12 +578,13 @@ public sealed class UpdateHandlerTests
             .Received(1)
             .SendRequest(
                 request: Arg.Is<SendMessageRequest>(
-                    r => r.Text == "🗑 3 purchases deleted."),
+                    r => r.Text.Contains(DefaultPurchaseResponse.Label)
+                      && r.Text.Contains(DefaultPurchaseResponse.CategoryName)),
                 cancellationToken: Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_DeleteCommandReturnsForbidden_RepliesWithPermissionError()
+    public async Task Handle_DeleteConfirmCallback_ReturnsForbidden_EditsMessageWithPermissionError()
     {
         this.apiClient
             .DeletePurchaseByMessage(
@@ -486,12 +594,10 @@ public sealed class UpdateHandlerTests
                 statusCode: 403,
                 message: "Forbidden"));
 
-        var update = BuildUpdateWithReply(
+        var update = BuildCallbackUpdate(
             userId: 100L,
             chatId: 999L,
-            chatType: ChatType.Private,
-            text: "/delete",
-            referencedMessageId: 42);
+            callbackData: "deleteconfirm:42:100:0");
 
         await this.sut.Handle(
             update: update,
@@ -500,13 +606,13 @@ public sealed class UpdateHandlerTests
         await this.botClient
             .Received(1)
             .SendRequest(
-                request: Arg.Is<SendMessageRequest>(
+                request: Arg.Is<EditMessageTextRequest>(
                     r => r.Text.Contains("only delete your own")),
                 cancellationToken: Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_DeleteCommandReturnsNotFound_RepliesWithNotFoundError()
+    public async Task Handle_DeleteConfirmCallback_ReturnsNotFound_EditsMessageWithNotFoundError()
     {
         this.apiClient
             .DeletePurchaseByMessage(
@@ -516,12 +622,10 @@ public sealed class UpdateHandlerTests
                 statusCode: 404,
                 message: "Not Found"));
 
-        var update = BuildUpdateWithReply(
+        var update = BuildCallbackUpdate(
             userId: 100L,
             chatId: 999L,
-            chatType: ChatType.Private,
-            text: "/delete",
-            referencedMessageId: 42);
+            callbackData: "deleteconfirm:42:100:0");
 
         await this.sut.Handle(
             update: update,
@@ -530,13 +634,13 @@ public sealed class UpdateHandlerTests
         await this.botClient
             .Received(1)
             .SendRequest(
-                request: Arg.Is<SendMessageRequest>(
+                request: Arg.Is<EditMessageTextRequest>(
                     r => r.Text.Contains("No purchases found")),
                 cancellationToken: Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_DeleteCommandReturnsServerError_RepliesWithGenericError()
+    public async Task Handle_DeleteConfirmCallback_ReturnsServerError_EditsMessageWithGenericError()
     {
         this.apiClient
             .DeletePurchaseByMessage(
@@ -546,12 +650,10 @@ public sealed class UpdateHandlerTests
                 statusCode: 500,
                 message: "Internal Server Error"));
 
-        var update = BuildUpdateWithReply(
+        var update = BuildCallbackUpdate(
             userId: 100L,
             chatId: 999L,
-            chatType: ChatType.Private,
-            text: "/delete",
-            referencedMessageId: 42);
+            callbackData: "deleteconfirm:42:100:0");
 
         await this.sut.Handle(
             update: update,
@@ -560,9 +662,39 @@ public sealed class UpdateHandlerTests
         await this.botClient
             .Received(1)
             .SendRequest(
-                request: Arg.Is<SendMessageRequest>(
+                request: Arg.Is<EditMessageTextRequest>(
                     r => r.Text.Contains("Something went wrong")),
                 cancellationToken: Arg.Any<CancellationToken>());
+    }
+
+    // -------------------------------------------------------------------------
+    // Delete cancel callback
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Handle_DeleteCancelCallback_EditsMessageWithCancelledText()
+    {
+        var update = BuildCallbackUpdate(
+            userId: 100L,
+            chatId: 999L,
+            callbackData: "deletecancel");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<EditMessageTextRequest>(
+                    r => r.Text.Contains("cancelled")),
+                cancellationToken: Arg.Any<CancellationToken>());
+
+        await this.apiClient
+            .DidNotReceive()
+            .DeletePurchaseByMessage(
+                request: Arg.Any<DeletePurchaseByMessageRequest>(),
+                ct: Arg.Any<CancellationToken>());
     }
 
     // -------------------------------------------------------------------------
@@ -631,6 +763,478 @@ public sealed class UpdateHandlerTests
     }
 
     // -------------------------------------------------------------------------
+    // /createbudget command
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Handle_CreateBudgetCommand_SendsNamePrompt()
+    {
+        var update = BuildUpdate(
+            userId: 100L,
+            chatId: 999L,
+            chatType: ChatType.Private,
+            text: "/createbudget");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<SendMessageRequest>(
+                    r => r.Text.Contains("What should I call this budget")),
+                cancellationToken: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ValidNameDuringSession_SendsCurrencyPrompt()
+    {
+        // Arrange — start a session first
+        this.sessionStore.Set(
+            userId: 100L,
+            chatId: 999L,
+            session: new CreateBudgetSession(
+                Step: CreateBudgetStep.AwaitingName,
+                Name: null,
+                Currency: null,
+                IsPersonal: null));
+
+        var update = BuildUpdate(
+            userId: 100L,
+            chatId: 999L,
+            chatType: ChatType.Private,
+            text: "My Budget");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<SendMessageRequest>(
+                    r => r.Text.Contains("currency")),
+                cancellationToken: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_InvalidNameDuringSession_SendsValidationError()
+    {
+        // Arrange
+        this.sessionStore.Set(
+            userId: 100L,
+            chatId: 999L,
+            session: new CreateBudgetSession(
+                Step: CreateBudgetStep.AwaitingName,
+                Name: null,
+                Currency: null,
+                IsPersonal: null));
+
+        var update = BuildUpdate(
+            userId: 100L,
+            chatId: 999L,
+            chatType: ChatType.Private,
+            text: new string('x', 101));
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<SendMessageRequest>(
+                    r => r.Text.Contains("1 and 100 characters")),
+                cancellationToken: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ValidCurrencyDuringSession_SendsTypeSelectionKeyboard()
+    {
+        // Arrange
+        this.sessionStore.Set(
+            userId: 100L,
+            chatId: 999L,
+            session: new CreateBudgetSession(
+                Step: CreateBudgetStep.AwaitingCurrency,
+                Name: "My Budget",
+                Currency: null,
+                IsPersonal: null));
+
+        var update = BuildUpdate(
+            userId: 100L,
+            chatId: 999L,
+            chatType: ChatType.Private,
+            text: "USD");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        var sentRequest = this.botClient
+            .ReceivedCalls()
+            .Select(c => c.GetArguments()[0] as SendMessageRequest)
+            .FirstOrDefault(r => r?.ReplyMarkup is InlineKeyboardMarkup);
+
+        sentRequest.Should().NotBeNull();
+        var keyboard = sentRequest!.ReplyMarkup as InlineKeyboardMarkup;
+        keyboard.Should().NotBeNull();
+        var allButtons = keyboard!.InlineKeyboard.SelectMany(row => row).ToList();
+        allButtons.Should().Contain(btn => btn.CallbackData == "createbudgetpersonal");
+        allButtons.Should().Contain(btn => btn.CallbackData == "createbudgetgroup");
+    }
+
+    [Fact]
+    public async Task Handle_InvalidCurrencyDuringSession_SendsValidationError()
+    {
+        // Arrange
+        this.sessionStore.Set(
+            userId: 100L,
+            chatId: 999L,
+            session: new CreateBudgetSession(
+                Step: CreateBudgetStep.AwaitingCurrency,
+                Name: "My Budget",
+                Currency: null,
+                IsPersonal: null));
+
+        var update = BuildUpdate(
+            userId: 100L,
+            chatId: 999L,
+            chatType: ChatType.Private,
+            text: "EU");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<SendMessageRequest>(
+                    r => r.Text.Contains("3-letter ISO")),
+                cancellationToken: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_PersonalTypeCallback_UpdatesSessionAndEditsMessageWithConfirmKeyboard()
+    {
+        // Arrange
+        this.sessionStore.Set(
+            userId: 100L,
+            chatId: 999L,
+            session: new CreateBudgetSession(
+                Step: CreateBudgetStep.AwaitingType,
+                Name: "My Budget",
+                Currency: "EUR",
+                IsPersonal: null));
+
+        var update = BuildCallbackUpdate(
+            userId: 100L,
+            chatId: 999L,
+            callbackData: "createbudgetpersonal");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        var editRequest = this.botClient
+            .ReceivedCalls()
+            .Select(c => c.GetArguments()[0] as EditMessageTextRequest)
+            .FirstOrDefault(r => r?.Text.Contains("personal") == true);
+
+        editRequest.Should().NotBeNull();
+        var keyboard = editRequest!.ReplyMarkup as InlineKeyboardMarkup;
+        keyboard.Should().NotBeNull();
+        var allButtons = keyboard!.InlineKeyboard.SelectMany(row => row).ToList();
+        allButtons.Should().Contain(btn => btn.CallbackData == "createbudgetconfirm");
+        allButtons.Should().Contain(btn => btn.CallbackData == "createbudgetcancel");
+
+        this.sessionStore.TryGet(100L, 999L, out var updatedSession).Should().BeTrue();
+        updatedSession!.IsPersonal.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_GroupTypeCallback_UpdatesSessionAndEditsMessageWithConfirmKeyboard()
+    {
+        // Arrange
+        this.sessionStore.Set(
+            userId: 100L,
+            chatId: 999L,
+            session: new CreateBudgetSession(
+                Step: CreateBudgetStep.AwaitingType,
+                Name: "Family Budget",
+                Currency: "USD",
+                IsPersonal: null));
+
+        var update = BuildCallbackUpdate(
+            userId: 100L,
+            chatId: 999L,
+            callbackData: "createbudgetgroup");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        var editRequest = this.botClient
+            .ReceivedCalls()
+            .Select(c => c.GetArguments()[0] as EditMessageTextRequest)
+            .FirstOrDefault(r => r?.Text.Contains("group") == true);
+
+        editRequest.Should().NotBeNull();
+        this.sessionStore.TryGet(100L, 999L, out var updatedSession).Should().BeTrue();
+        updatedSession!.IsPersonal.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_TypeCallback_NoSession_EditsMessageWithExpiredText()
+    {
+        var update = BuildCallbackUpdate(
+            userId: 100L,
+            chatId: 999L,
+            callbackData: "createbudgetpersonal");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<EditMessageTextRequest>(
+                    r => r.Text.Contains("Session expired")),
+                cancellationToken: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_CreateBudgetConfirmCallback_CallsCreateBudget()
+    {
+        // Arrange
+        this.sessionStore.Set(
+            userId: 100L,
+            chatId: 999L,
+            session: new CreateBudgetSession(
+                Step: CreateBudgetStep.AwaitingType,
+                Name: "My Budget",
+                Currency: "EUR",
+                IsPersonal: true));
+        this.apiClient
+            .CreateBudget(
+                request: Arg.Any<CreateBudgetRequest>(),
+                ct: Arg.Any<CancellationToken>())
+            .Returns(DefaultBudgetResponse);
+
+        var update = BuildCallbackUpdate(
+            userId: 100L,
+            chatId: 999L,
+            callbackData: "createbudgetconfirm");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.apiClient
+            .Received(1)
+            .CreateBudget(
+                request: Arg.Is<CreateBudgetRequest>(
+                    r => r.TelegramUserId == 100L
+                      && r.Name == "My Budget"
+                      && r.Currency == "EUR"
+                      && r.IsPersonal),
+                ct: Arg.Any<CancellationToken>());
+        await this.apiClient
+            .DidNotReceive()
+            .SetActiveBudget(
+                telegramChatId: Arg.Any<long>(),
+                request: Arg.Any<SetActiveBudgetRequest>(),
+                ct: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_CreateBudgetConfirmCallback_WithIsPersonalFalse_CreatesNonPersonalBudget()
+    {
+        // Arrange
+        this.sessionStore.Set(
+            userId: 100L,
+            chatId: 999L,
+            session: new CreateBudgetSession(
+                Step: CreateBudgetStep.AwaitingType,
+                Name: "Team Budget",
+                Currency: "USD",
+                IsPersonal: false));
+        this.apiClient
+            .CreateBudget(
+                request: Arg.Any<CreateBudgetRequest>(),
+                ct: Arg.Any<CancellationToken>())
+            .Returns(DefaultBudgetResponse);
+
+        var update = BuildCallbackUpdate(
+            userId: 100L,
+            chatId: 999L,
+            callbackData: "createbudgetconfirm");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.apiClient
+            .Received(1)
+            .CreateBudget(
+                request: Arg.Is<CreateBudgetRequest>(r => !r.IsPersonal),
+                ct: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_CreateBudgetConfirmCallback_NoSession_EditsMessageWithExpiredText()
+    {
+        var update = BuildCallbackUpdate(
+            userId: 100L,
+            chatId: 999L,
+            callbackData: "createbudgetconfirm");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<EditMessageTextRequest>(
+                    r => r.Text.Contains("Session expired")),
+                cancellationToken: Arg.Any<CancellationToken>());
+        await this.apiClient
+            .DidNotReceive()
+            .CreateBudget(
+                request: Arg.Any<CreateBudgetRequest>(),
+                ct: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_CreateBudgetConfirmCallback_Success_EditsMessageWithSuccessText()
+    {
+        // Arrange
+        this.sessionStore.Set(
+            userId: 100L,
+            chatId: 999L,
+            session: new CreateBudgetSession(
+                Step: CreateBudgetStep.AwaitingType,
+                Name: "My Budget",
+                Currency: "EUR",
+                IsPersonal: true));
+        this.apiClient
+            .CreateBudget(
+                request: Arg.Any<CreateBudgetRequest>(),
+                ct: Arg.Any<CancellationToken>())
+            .Returns(DefaultBudgetResponse);
+
+        var update = BuildCallbackUpdate(
+            userId: 100L,
+            chatId: 999L,
+            callbackData: "createbudgetconfirm");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<EditMessageTextRequest>(
+                    r => r.Text.Contains("✅")
+                      && r.Text.Contains(DefaultBudgetResponse.Name)
+                      && r.Text.Contains("/setbudget")),
+                cancellationToken: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_CreateBudgetCancelCallback_RemovesSessionAndEditsMessage()
+    {
+        // Arrange
+        this.sessionStore.Set(
+            userId: 100L,
+            chatId: 999L,
+            session: new CreateBudgetSession(
+                Step: CreateBudgetStep.AwaitingName,
+                Name: null,
+                Currency: null,
+                IsPersonal: null));
+
+        var update = BuildCallbackUpdate(
+            userId: 100L,
+            chatId: 999L,
+            callbackData: "createbudgetcancel");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<EditMessageTextRequest>(
+                    r => r.Text.Contains("cancelled")),
+                cancellationToken: Arg.Any<CancellationToken>());
+
+        this.sessionStore.TryGet(100L, 999L, out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_SlashCommandDuringSession_RemovesSession()
+    {
+        // Arrange
+        this.sessionStore.Set(
+            userId: 100L,
+            chatId: 999L,
+            session: new CreateBudgetSession(
+                Step: CreateBudgetStep.AwaitingName,
+                Name: null,
+                Currency: null,
+                IsPersonal: null));
+
+        var update = BuildUpdate(
+            userId: 100L,
+            chatId: 999L,
+            chatType: ChatType.Private,
+            text: "/unknown_command");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        this.sessionStore.TryGet(100L, 999L, out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_FreeTextDuringSession_DoesNotCallRecordPurchase()
+    {
+        // Arrange
+        this.sessionStore.Set(
+            userId: 100L,
+            chatId: 999L,
+            session: new CreateBudgetSession(
+                Step: CreateBudgetStep.AwaitingName,
+                Name: null,
+                Currency: null,
+                IsPersonal: null));
+
+        var update = BuildUpdate(
+            userId: 100L,
+            chatId: 999L,
+            chatType: ChatType.Private,
+            text: "500 groceries");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.apiClient
+            .DidNotReceive()
+            .RecordPurchase(
+                request: Arg.Any<RecordPurchaseRequest>(),
+                ct: Arg.Any<CancellationToken>());
+    }
+
+    // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 
@@ -680,6 +1284,30 @@ public sealed class UpdateHandlerTests
                     Id = referencedMessageId,
                     Date = DateTime.UtcNow,
                     Chat = new Chat { Id = chatId, Type = chatType }
+                }
+            }
+        };
+    }
+
+    private static Update BuildCallbackUpdate(
+        long userId,
+        long chatId,
+        string callbackData,
+        int callbackMessageId = 10)
+    {
+        return new Update
+        {
+            Id = 1,
+            CallbackQuery = new CallbackQuery
+            {
+                Id = "cbq1",
+                From = new User { Id = userId, Username = "testuser", FirstName = "Test", IsBot = false },
+                Data = callbackData,
+                Message = new Message
+                {
+                    Id = callbackMessageId,
+                    Chat = new Chat { Id = chatId, Type = ChatType.Private },
+                    Date = DateTime.UtcNow
                 }
             }
         };

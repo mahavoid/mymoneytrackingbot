@@ -16,13 +16,21 @@ The active budget is resolved per **chat** via `GetActiveBudgetForChat(chatId)`,
 
 All `created_at` / `joined_at` timestamps are supplied by the application layer. The database schema has no `DEFAULT now()` clauses — the application is the sole writer and always provides these values explicitly. This ensures deterministic behavior and testability.
 
-### Group Chat Purchase Recording — No Auto-Budget Assignment
+### No Auto-Budget Assignment for Any Chat
 
-When `RecordPurchase` is called for a group chat that has no active budget assigned, `PurchaseService` throws `GroupChatNoBudgetException`. Personal budgets are **never** automatically assigned to group chats. The API maps this exception to **HTTP 422 Unprocessable Entity**. The bot silently discards any purchase message that receives a 422 response, sending no reply to the group. A budget must be explicitly assigned to a group chat via `PUT /chats/{telegramChatId}/active-budget` before purchases can be recorded.
+When `RecordPurchase` is called for a chat (private or group) that has no active budget assigned, `PurchaseService` throws `NoBudgetAssignedException`. The API maps this exception to **HTTP 422 Unprocessable Entity**. The bot silently discards any purchase message that receives a 422 response, sending no reply. A budget must be explicitly created via `/createbudget` and assigned to the chat before purchases can be recorded. This replaces the old behaviour where personal budgets were auto-created on a private chat's first purchase, giving the user no control over the budget's currency.
 
 ### Auto-Enrollment of Budget Members on First Purchase
 
-Users are automatically enrolled as `'contributor'` members of a chat's active budget the first time they record a purchase in that chat (if they are not already a member). This replaces an explicit `/invite` flow. The owner of a personal budget (auto-created on first purchase) is already a member via the `'owner'` role; auto-enrollment is only a no-op for them. The check-and-enroll call is idempotent: `IsMember` is checked first, and `AddMember` is only called when the result is `false`.
+Users are automatically enrolled as `'contributor'` members of a chat's active budget the first time they record a purchase in that chat (if they are not already a member). This replaces an explicit `/invite` flow. The owner of a budget is already a member via the `'owner'` role set at creation time; auto-enrollment is only a no-op for them. The check-and-enroll call is idempotent: `IsMember` is checked first, and `AddMember` is only called when the result is `false`.
+
+### Manual Budget Creation via `/createbudget`
+
+Auto-creation of personal budgets on first purchase was removed because it gave users no control over the budget's currency (it was hardcoded to `EUR`). Both private and group chats now require an explicit `/createbudget` command before purchases can be recorded.
+
+A multi-step questionnaire (name → currency → confirmation keyboard) collects the required fields. `IsPersonal` is determined automatically from the chat type (private → `true`, group → `false`), removing it from user-facing decisions. After creation the bot immediately calls `PUT /chats/{id}/active-budget` so the chat can start recording purchases without an additional step.
+
+Conversation state (questionnaire progress) is held in an in-memory `ConcurrentDictionary` singleton (`BudgetCreationSessionStore`). This is acceptable for a single-instance bot; state is lost on restart, at which point the user can simply run `/createbudget` again. Double-tapping ✅ Create is safe: the second tap finds no session and replies with "Session expired" without creating a duplicate budget.
 
 ### Delete Permission: Author or Group Admin
 

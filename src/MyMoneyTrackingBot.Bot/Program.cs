@@ -5,6 +5,7 @@ using MyMoneyTrackingBot.Bot.ApiClient;
 using MyMoneyTrackingBot.Bot.Handlers;
 using MyMoneyTrackingBot.Bot.MessageParsing;
 using MyMoneyTrackingBot.Bot.Options;
+using MyMoneyTrackingBot.Bot.Sessions;
 using Polly;
 using Serilog;
 using Telegram.Bot;
@@ -68,7 +69,9 @@ builder.Services.AddHttpClient<IApiClient, HttpApiClient>((sp, client) =>
 });
 
 builder.Services.AddSingleton<RegexMessageParser>();
-builder.Services.AddTransient<UpdateHandler>();
+builder.Services.AddSingleton<IBudgetCreationSessionStore, BudgetCreationSessionStore>();
+builder.Services.AddTransient<UpdateHandlerFactory>();
+builder.Services.AddTransient<UpdateHandler>(sp => sp.GetRequiredService<UpdateHandlerFactory>().Create());
 builder.Services.AddHostedService<Worker>();
 
 var host = builder.Build();
