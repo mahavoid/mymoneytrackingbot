@@ -54,35 +54,6 @@ public sealed partial class UpdateHandler
             cancellationToken: ct);
     }
 
-    private async Task HandleCallbackQuery(
-        CallbackQuery callbackQuery,
-        CancellationToken ct)
-    {
-        var data = callbackQuery.Data ?? string.Empty;
-        var message = callbackQuery.Message;
-        var from = callbackQuery.From;
-
-        await this.botClient.AnswerCallbackQuery(
-            callbackQueryId: callbackQuery.Id,
-            cancellationToken: ct);
-
-        if (message is null)
-            return;
-
-        if (!data.StartsWith(SetBudgetCallbackPrefix, StringComparison.Ordinal))
-            return;
-
-        var budgetIdStr = data[SetBudgetCallbackPrefix.Length..];
-        if (!Guid.TryParse(budgetIdStr, out var budgetId))
-            return;
-
-        await this.HandleSetBudgetCallback(
-            message: message,
-            from: from,
-            budgetId: budgetId,
-            ct: ct);
-    }
-
     private async Task HandleSetBudgetCallback(
         Message message,
         User from,

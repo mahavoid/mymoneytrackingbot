@@ -3,6 +3,7 @@ using MyMoneyTrackingBot.Bot.ApiClient.Models;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
+using Telegram.Bot.Types.ReplyMarkups;
 
 namespace MyMoneyTrackingBot.Bot.Handlers;
 
@@ -47,13 +48,40 @@ public sealed partial class UpdateHandler
             }
         }
 
+        var isAdminFlag = isAdmin ? "1" : "0";
+        var keyboard = new InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton.WithCallbackData(
+                    text: "Yes, delete",
+                    callbackData: $"{DeleteConfirmCallbackPrefix}{replyTo.MessageId}:{from.Id}:{isAdminFlag}"),
+                InlineKeyboardButton.WithCallbackData(
+                    text: "Cancel",
+                    callbackData: DeleteCancelCallback)
+            ]
+        ]);
+
+        await this.botClient.SendMessage(
+            chatId: message.Chat.Id,
+            text: "🗑 Are you sure you want to delete this purchase?",
+            replyMarkup: keyboard,
+            cancellationToken: ct);
+    }
+
+    private async Task HandleDeleteConfirmCallback(
+        Message message,
+        long referencedMessageId,
+        long requestingUserId,
+        bool isAdmin,
+        CancellationToken ct)
+    {
         try
         {
             var result = await this.apiClient.DeletePurchaseByMessage(
                 request: new DeletePurchaseByMessageRequest(
                     TelegramChatId: message.Chat.Id,
-                    ReferencedMessageId: replyTo.MessageId,
-                    RequestingTelegramUserId: from.Id,
+                    ReferencedMessageId: referencedMessageId,
+                    RequestingTelegramUserId: requestingUserId,
                     IsAdmin: isAdmin),
                 ct: ct);
 
@@ -61,26 +89,26 @@ public sealed partial class UpdateHandler
                 ? "🗑 Purchase deleted."
                 : $"🗑 {result.DeletedCount} purchases deleted.";
 
-            await this.botClient.SendMessage(
+            await this.botClient.EditMessageText(
                 chatId: message.Chat.Id,
+                messageId: message.MessageId,
                 text: replyText,
-                replyParameters: message.MessageId,
                 cancellationToken: ct);
         }
         catch (ApiException ex) when (ex.StatusCode == 403)
         {
-            await this.botClient.SendMessage(
+            await this.botClient.EditMessageText(
                 chatId: message.Chat.Id,
+                messageId: message.MessageId,
                 text: "⛔ You can only delete your own purchases.",
-                replyParameters: message.MessageId,
                 cancellationToken: ct);
         }
         catch (ApiException ex) when (ex.StatusCode == 404)
         {
-            await this.botClient.SendMessage(
+            await this.botClient.EditMessageText(
                 chatId: message.Chat.Id,
+                messageId: message.MessageId,
                 text: "⚠️ No purchases found for that message.",
-                replyParameters: message.MessageId,
                 cancellationToken: ct);
         }
         catch (Exception ex)
@@ -88,13 +116,13 @@ public sealed partial class UpdateHandler
             this.logger.LogError(
                 exception: ex,
                 message: "Failed to delete purchase for message {MessageId} in chat {ChatId}",
-                replyTo.MessageId,
+                referencedMessageId,
                 message.Chat.Id);
 
-            await this.botClient.SendMessage(
+            await this.botClient.EditMessageText(
                 chatId: message.Chat.Id,
+                messageId: message.MessageId,
                 text: "❌ Something went wrong. Please try again later.",
-                replyParameters: message.MessageId,
                 cancellationToken: ct);
         }
     }

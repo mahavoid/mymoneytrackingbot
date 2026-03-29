@@ -11,6 +11,7 @@ using Telegram.Bot.Requests;
 using Telegram.Bot.Requests.Abstractions;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
+using Telegram.Bot.Types.ReplyMarkups;
 
 namespace MyMoneyTrackingBot.Bot.Tests.Handlers;
 
@@ -70,6 +71,18 @@ public sealed class UpdateHandlerTests
                 request: Arg.Any<SendMessageRequest>(),
                 cancellationToken: Arg.Any<CancellationToken>())
             .Returns(new Message());
+
+        this.botClient
+            .SendRequest(
+                request: Arg.Any<EditMessageTextRequest>(),
+                cancellationToken: Arg.Any<CancellationToken>())
+            .Returns(new Message());
+
+        this.botClient
+            .SendRequest(
+                request: Arg.Any<AnswerCallbackQueryRequest>(),
+                cancellationToken: Arg.Any<CancellationToken>())
+            .Returns(true);
     }
 
     // -------------------------------------------------------------------------
@@ -390,7 +403,68 @@ public sealed class UpdateHandlerTests
     }
 
     [Fact]
-    public async Task Handle_DeleteCommandWithReply_CallsDeletePurchaseByMessage()
+    public async Task Handle_DeleteCommandWithReply_SendsConfirmationPromptWithoutCallingApi()
+    {
+        var update = BuildUpdateWithReply(
+            userId: 100L,
+            chatId: 999L,
+            chatType: ChatType.Private,
+            text: "/delete",
+            referencedMessageId: 42);
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<SendMessageRequest>(
+                    r => r.Text.Contains("Are you sure")),
+                cancellationToken: Arg.Any<CancellationToken>());
+
+        await this.apiClient
+            .DidNotReceive()
+            .DeletePurchaseByMessage(
+                request: Arg.Any<DeletePurchaseByMessageRequest>(),
+                ct: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_DeleteCommandWithReply_ConfirmationPromptContainsCorrectCallbackData()
+    {
+        var update = BuildUpdateWithReply(
+            userId: 100L,
+            chatId: 999L,
+            chatType: ChatType.Private,
+            text: "/delete",
+            referencedMessageId: 42);
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        var sentRequest = this.botClient
+            .ReceivedCalls()
+            .Select(c => c.GetArguments()[0] as SendMessageRequest)
+            .FirstOrDefault(r => r?.Text.Contains("Are you sure") == true);
+
+        sentRequest.Should().NotBeNull();
+
+        var keyboard = sentRequest!.ReplyMarkup as InlineKeyboardMarkup;
+        keyboard.Should().NotBeNull();
+
+        var allButtons = keyboard!.InlineKeyboard.SelectMany(row => row).ToList();
+        allButtons.Should().Contain(btn => btn.CallbackData == "deleteconfirm:42:100:0");
+        allButtons.Should().Contain(btn => btn.CallbackData == "deletecancel");
+    }
+
+    // -------------------------------------------------------------------------
+    // Delete confirm callback
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Handle_DeleteConfirmCallback_CallsDeletePurchaseByMessageWithCorrectParameters()
     {
         this.apiClient
             .DeletePurchaseByMessage(
@@ -398,12 +472,10 @@ public sealed class UpdateHandlerTests
                 ct: Arg.Any<CancellationToken>())
             .Returns(new DeletePurchasesResponse(DeletedCount: 1));
 
-        var update = BuildUpdateWithReply(
+        var update = BuildCallbackUpdate(
             userId: 100L,
             chatId: 999L,
-            chatType: ChatType.Private,
-            text: "/delete",
-            referencedMessageId: 42);
+            callbackData: "deleteconfirm:42:100:0");
 
         await this.sut.Handle(
             update: update,
@@ -415,12 +487,13 @@ public sealed class UpdateHandlerTests
                 request: Arg.Is<DeletePurchaseByMessageRequest>(
                     r => r.TelegramChatId == 999L
                       && r.ReferencedMessageId == 42L
-                      && r.RequestingTelegramUserId == 100L),
+                      && r.RequestingTelegramUserId == 100L
+                      && !r.IsAdmin),
                 ct: Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_DeleteCommandWithSinglePurchase_RepliesWithSingularMessage()
+    public async Task Handle_DeleteConfirmCallback_WithSinglePurchase_EditsMessageWithSingularText()
     {
         this.apiClient
             .DeletePurchaseByMessage(
@@ -428,12 +501,10 @@ public sealed class UpdateHandlerTests
                 ct: Arg.Any<CancellationToken>())
             .Returns(new DeletePurchasesResponse(DeletedCount: 1));
 
-        var update = BuildUpdateWithReply(
+        var update = BuildCallbackUpdate(
             userId: 100L,
             chatId: 999L,
-            chatType: ChatType.Private,
-            text: "/delete",
-            referencedMessageId: 42);
+            callbackData: "deleteconfirm:42:100:0");
 
         await this.sut.Handle(
             update: update,
@@ -442,13 +513,13 @@ public sealed class UpdateHandlerTests
         await this.botClient
             .Received(1)
             .SendRequest(
-                request: Arg.Is<SendMessageRequest>(
+                request: Arg.Is<EditMessageTextRequest>(
                     r => r.Text == "🗑 Purchase deleted."),
                 cancellationToken: Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_DeleteCommandWithMultiplePurchases_RepliesWithPluralMessage()
+    public async Task Handle_DeleteConfirmCallback_WithMultiplePurchases_EditsMessageWithPluralText()
     {
         this.apiClient
             .DeletePurchaseByMessage(
@@ -456,12 +527,10 @@ public sealed class UpdateHandlerTests
                 ct: Arg.Any<CancellationToken>())
             .Returns(new DeletePurchasesResponse(DeletedCount: 3));
 
-        var update = BuildUpdateWithReply(
+        var update = BuildCallbackUpdate(
             userId: 100L,
             chatId: 999L,
-            chatType: ChatType.Private,
-            text: "/delete",
-            referencedMessageId: 42);
+            callbackData: "deleteconfirm:42:100:0");
 
         await this.sut.Handle(
             update: update,
@@ -470,13 +539,13 @@ public sealed class UpdateHandlerTests
         await this.botClient
             .Received(1)
             .SendRequest(
-                request: Arg.Is<SendMessageRequest>(
+                request: Arg.Is<EditMessageTextRequest>(
                     r => r.Text == "🗑 3 purchases deleted."),
                 cancellationToken: Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_DeleteCommandReturnsForbidden_RepliesWithPermissionError()
+    public async Task Handle_DeleteConfirmCallback_ReturnsForbidden_EditsMessageWithPermissionError()
     {
         this.apiClient
             .DeletePurchaseByMessage(
@@ -486,12 +555,10 @@ public sealed class UpdateHandlerTests
                 statusCode: 403,
                 message: "Forbidden"));
 
-        var update = BuildUpdateWithReply(
+        var update = BuildCallbackUpdate(
             userId: 100L,
             chatId: 999L,
-            chatType: ChatType.Private,
-            text: "/delete",
-            referencedMessageId: 42);
+            callbackData: "deleteconfirm:42:100:0");
 
         await this.sut.Handle(
             update: update,
@@ -500,13 +567,13 @@ public sealed class UpdateHandlerTests
         await this.botClient
             .Received(1)
             .SendRequest(
-                request: Arg.Is<SendMessageRequest>(
+                request: Arg.Is<EditMessageTextRequest>(
                     r => r.Text.Contains("only delete your own")),
                 cancellationToken: Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_DeleteCommandReturnsNotFound_RepliesWithNotFoundError()
+    public async Task Handle_DeleteConfirmCallback_ReturnsNotFound_EditsMessageWithNotFoundError()
     {
         this.apiClient
             .DeletePurchaseByMessage(
@@ -516,12 +583,10 @@ public sealed class UpdateHandlerTests
                 statusCode: 404,
                 message: "Not Found"));
 
-        var update = BuildUpdateWithReply(
+        var update = BuildCallbackUpdate(
             userId: 100L,
             chatId: 999L,
-            chatType: ChatType.Private,
-            text: "/delete",
-            referencedMessageId: 42);
+            callbackData: "deleteconfirm:42:100:0");
 
         await this.sut.Handle(
             update: update,
@@ -530,13 +595,13 @@ public sealed class UpdateHandlerTests
         await this.botClient
             .Received(1)
             .SendRequest(
-                request: Arg.Is<SendMessageRequest>(
+                request: Arg.Is<EditMessageTextRequest>(
                     r => r.Text.Contains("No purchases found")),
                 cancellationToken: Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_DeleteCommandReturnsServerError_RepliesWithGenericError()
+    public async Task Handle_DeleteConfirmCallback_ReturnsServerError_EditsMessageWithGenericError()
     {
         this.apiClient
             .DeletePurchaseByMessage(
@@ -546,12 +611,10 @@ public sealed class UpdateHandlerTests
                 statusCode: 500,
                 message: "Internal Server Error"));
 
-        var update = BuildUpdateWithReply(
+        var update = BuildCallbackUpdate(
             userId: 100L,
             chatId: 999L,
-            chatType: ChatType.Private,
-            text: "/delete",
-            referencedMessageId: 42);
+            callbackData: "deleteconfirm:42:100:0");
 
         await this.sut.Handle(
             update: update,
@@ -560,9 +623,39 @@ public sealed class UpdateHandlerTests
         await this.botClient
             .Received(1)
             .SendRequest(
-                request: Arg.Is<SendMessageRequest>(
+                request: Arg.Is<EditMessageTextRequest>(
                     r => r.Text.Contains("Something went wrong")),
                 cancellationToken: Arg.Any<CancellationToken>());
+    }
+
+    // -------------------------------------------------------------------------
+    // Delete cancel callback
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Handle_DeleteCancelCallback_EditsMessageWithCancelledText()
+    {
+        var update = BuildCallbackUpdate(
+            userId: 100L,
+            chatId: 999L,
+            callbackData: "deletecancel");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<EditMessageTextRequest>(
+                    r => r.Text.Contains("cancelled")),
+                cancellationToken: Arg.Any<CancellationToken>());
+
+        await this.apiClient
+            .DidNotReceive()
+            .DeletePurchaseByMessage(
+                request: Arg.Any<DeletePurchaseByMessageRequest>(),
+                ct: Arg.Any<CancellationToken>());
     }
 
     // -------------------------------------------------------------------------
@@ -680,6 +773,30 @@ public sealed class UpdateHandlerTests
                     Id = referencedMessageId,
                     Date = DateTime.UtcNow,
                     Chat = new Chat { Id = chatId, Type = chatType }
+                }
+            }
+        };
+    }
+
+    private static Update BuildCallbackUpdate(
+        long userId,
+        long chatId,
+        string callbackData,
+        int callbackMessageId = 10)
+    {
+        return new Update
+        {
+            Id = 1,
+            CallbackQuery = new CallbackQuery
+            {
+                Id = "cbq1",
+                From = new User { Id = userId, Username = "testuser", FirstName = "Test", IsBot = false },
+                Data = callbackData,
+                Message = new Message
+                {
+                    Id = callbackMessageId,
+                    Chat = new Chat { Id = chatId, Type = ChatType.Private },
+                    Date = DateTime.UtcNow
                 }
             }
         };
