@@ -73,6 +73,20 @@ Sending multiple lines in a single Telegram message records each valid line as a
 
 Lines that do not match the amount+label pattern (including comment-only lines) are skipped; valid lines are all recorded.
 
+#### Inline calculator expressions
+
+An amount can be a **math expression** by prefixing it with `=`. The bot evaluates the expression and uses the result as the amount. Supported operators: `+`, `-`, `*`, `/` with standard operator precedence (`*` and `/` before `+` and `-`). Operands may use dot or comma as decimal separator.
+
+| Example input | Evaluated amount |
+|---|---|
+| `=500-150 RUB еда` | `350.00` |
+| `=698/2 такси` | `349.00` |
+| `=128+300+150+150 продукты` | `728.00` |
+| `=100*2 test` | `200.00` |
+| `=2+3*4 test` | `14.00` (precedence: `3*4` first) |
+
+Parentheses are not supported. Division by zero or an expression that evaluates to zero or less causes the line to be skipped.
+
 #### Comment-only message
 
 A line (or an entire message) that **starts with `#`** is treated as a formatting annotation — it is silently ignored and produces no database record and no bot reply.
