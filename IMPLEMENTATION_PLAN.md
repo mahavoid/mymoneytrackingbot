@@ -358,9 +358,9 @@
 
 ### 5.2 Summary & Reporting Commands
 
-- [ ] `BudgetService.GetBudgetSummary` — full implementation with date-range filtering, totals per category, per-user breakdown
-- [ ] Bot: `/summary` → current month summary; `/summary YYYY-MM` for a specific month
-- [ ] API: `GET /budgets/{id}/summary?from=...&to=...` response model finalised
+- [x] `BudgetService.GetBudgetSummary` — full implementation with date-range filtering, totals per category
+- [x] Bot: `/summary` → current month summary; `/summary YYYY-MM` for a specific month — sends HTML `<pre>` table (Category / Amount / # / %)
+- [x] API: `GET /budgets/{id}/summary?from=...&to=...` response model finalised
 - [ ] _(Deferred)_ `/export csv` — stream CSV of purchases for the requested period
 
 ### 5.3 Proactive Notifications
@@ -389,12 +389,6 @@
 - [ ] `docker-compose.prod.yml` override — remove Swagger, set `ASPNETCORE_ENVIRONMENT=Production`, add resource limits
 - [ ] Secrets management documentation (dotnet user-secrets locally; environment variables / Vault in production)
 - [ ] README.md — quick-start guide, environment variable reference, how to run locally and in Docker
-
-### 5.7 Remaining Documentation
-
-- [ ] Update `ARCHITECTURE.md` with any decisions that changed during implementation
-- [ ] `CONTRIBUTING.md` — branching strategy, PR checklist, running tests locally
-- [ ] Changelog (`CHANGELOG.md`) for v1.0.0 release
 
 ---
 

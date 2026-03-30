@@ -86,6 +86,6 @@ public sealed class PieChartGenerator
         plt.ShowLegend();
         plt.HideAxesAndGrid();
 
-        return plt.GetImageBytes(width: 700, height: 500, format: ImageFormat.Png);
+        return plt.GetImageBytes(width: 900, height: 650, format: ImageFormat.Png);
     }
 }

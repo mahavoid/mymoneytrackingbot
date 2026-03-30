@@ -13,8 +13,9 @@ This document describes every command and message pattern the bot understands, t
    - [/delete](#delete)
    - [/setbudget](#setbudget)
    - [/setcurrency](#setcurrency)
-3. [Non-MVP Commands (Phase 5)](#non-mvp-commands-phase-5)
+   - [/chart](#chart)
    - [/summary](#summary)
+3. [Non-MVP Commands (Phase 5)](#non-mvp-commands-phase-5)
    - [/export](#export)
 4. [Update Types Handled](#update-types-handled)
 5. [Error Replies](#error-replies)
@@ -411,45 +412,117 @@ Sets the user's default currency for purchase recording. Once set, any purchase 
 
 ---
 
-## Non-MVP Commands (Phase 5)
+### `/chart`
 
-The following commands are not yet implemented. They are listed here as a forward-looking specification for Phase 5.
+**Available in:** private chat, group chat
+**Phase:** MVP
 
----
-
-### `/summary`
-
-**Available in:** private chat, group chat  
-**Phase:** Phase 5 — Reporting
-
-Shows the spending summary for the active budget.
+Shows a pie chart of spending by category for the active budget.
 
 **Usage:**
 ```
-/summary                  — current calendar month
-/summary 2026-01          — specific month (YYYY-MM)
-/summary 2026-01-01 2026-03-31  — custom date range (YYYY-MM-DD YYYY-MM-DD)
+/chart                    — current calendar month
+/chart 2026-01            — specific month (YYYY-MM)
 ```
 
-**Bot reply example:**
-```
-📊 Family budget — February 2026 (EUR)
+**Flow:**
+1. Bot presents an inline keyboard listing the user's budgets.
+2. User taps a budget. The keyboard message is deleted and a PNG pie chart is sent.
 
-  Food          €320.50   (12 purchases)
-  Transport     €85.00    (4 purchases)
-  Utilities     €150.00   (2 purchases)
-  Other         €45.75    (3 purchases)
-  ──────────────────────
-  Total         €601.25   (21 purchases)
+**Bot prompt (step 1):**
 ```
+Which budget would you like to see stats for?
+Period: Mar 1 – Mar 31, 2026
+```
+
+**Bot reply (step 2 — pie chart photo with caption):**
+```
+Mar 1 – Mar 31, 2026  •  Total: 1234.56 EUR
+```
+_(chart image attached)_
 
 **Failure replies:**
 
 | Situation | Reply |
 |---|---|
-| Invalid date format | `⚠️ Invalid date format. Use YYYY-MM or YYYY-MM-DD YYYY-MM-DD.` |
-| No purchases in range | `ℹ️ No purchases recorded in that period.` |
-| User has no active budget | `⚠️ You don't have an active budget. Send a purchase message to create one.` |
+| User has no budgets | `⚠️ You have no budgets yet. Use /createbudget to create one.` |
+| User is not a member of the selected budget | `⛔ You don't have access to that budget.` |
+| No purchases in period | `No purchases recorded for {period}.` |
+| API or server error | `❌ Something went wrong. Please try again later.` |
+
+**Sequence:**
+1. Bot detects `/chart`; parses optional `YYYY-MM` argument; defaults to the current calendar month
+2. Calls `GET /budgets?requestingTelegramUserId=<id>` to list the user's budgets; presents inline keyboard
+3. User taps a budget (callback data: `chart:<budgetId>:<fromDate>:<toDate>`)
+4. Bot deletes the keyboard message; calls `GET /budgets/{id}/summary?from=...&to=...`
+5. On `200` with non-zero total → generates pie chart PNG; sends photo with period + total caption
+6. On `200` with zero total → replies "No purchases recorded for …"
+7. On `403` → replies with access error
+8. On other error → replies with generic error
+
+---
+
+### `/summary`
+
+**Available in:** private chat, group chat
+**Phase:** MVP
+
+Shows a text spending summary table by category for the active budget.
+
+**Usage:**
+```
+/summary                  — current calendar month
+/summary 2026-01          — specific month (YYYY-MM)
+```
+
+**Flow:**
+1. Bot presents an inline keyboard listing the user's budgets.
+2. User taps a budget. The keyboard message is deleted and a formatted summary is sent.
+
+**Bot prompt (step 1):**
+```
+Which budget would you like to see a summary for?
+Period: Mar 1 – Mar 31, 2026
+```
+
+**Bot reply (step 2 — monospace HTML table):**
+```
+📊 Mar 1 – Mar 31, 2026  ·  1,234.56 EUR
+
+Category    Amount       #    %
+────────────────────────────────
+Food        800.00       8   65%
+Transport   200.00       4   16%
+Other       234.56       3   19%
+────────────────────────────────
+Total      1,234.56      15  100%
+```
+_(sent as HTML `<pre>` block; categories ordered by amount descending)_
+
+**Failure replies:**
+
+| Situation | Reply |
+|---|---|
+| User has no budgets | `⚠️ You have no budgets yet. Use /createbudget to create one.` |
+| User is not a member of the selected budget | `⛔ You don't have access to that budget.` |
+| No purchases in period | `No purchases recorded for {period}.` |
+| API or server error | `❌ Something went wrong. Please try again later.` |
+
+**Sequence:**
+1. Bot detects `/summary`; parses optional `YYYY-MM` argument; defaults to the current calendar month
+2. Calls `GET /budgets?requestingTelegramUserId=<id>` to list the user's budgets; presents inline keyboard
+3. User taps a budget (callback data: `summary:<budgetId>:<fromDate>:<toDate>`)
+4. Bot deletes the keyboard message; calls `GET /budgets/{id}/summary?from=...&to=...`
+5. On `200` with non-zero total → formats and sends the aligned table
+6. On `200` with zero total → replies "No purchases recorded for …"
+7. On `403` → replies with access error
+8. On other error → replies with generic error
+
+---
+
+## Non-MVP Commands (Phase 5)
+
+The following commands are not yet implemented. They are listed here as a forward-looking specification for Phase 5.
 
 ---
 
@@ -488,11 +561,15 @@ CSV columns: `date`, `amount`, `currency`, `label`, `category`, `recorded_by`
 | `message` — `/setbudget` command | Any chat | Fetch user's budgets via `GET /budgets`; present inline keyboard |
 | `message` — `/setcurrency <CODE>` command | Any chat | Call `PUT /users/{telegramUserId}/default-currency`; reply with success or error |
 | `message` — `/createbudget` command | Any chat | Start questionnaire session; send name prompt |
+| `message` — `/chart` command | Any chat | Fetch user's budgets via `GET /budgets`; present inline keyboard with date period |
+| `message` — `/summary` command | Any chat | Fetch user's budgets via `GET /budgets`; present inline keyboard with date period |
 | `message` — free text during active `/createbudget` session | Any chat | Advance questionnaire (validate name or currency); on final step send confirmation keyboard |
 | `message` — any message from any chat | Any chat | Call `POST /users/ensure` (with `personalChatId` when from a private chat) to ensure the user record exists |
 | `callback_query` — `setbudget:<budgetId>` | Any chat | Call `PUT /chats/{telegramChatId}/active-budget`; edit the keyboard message with result |
 | `callback_query` — `createbudgetconfirm` | Any chat | Call `POST /budgets` + `PUT /chats/{id}/active-budget`; edit message with success text |
 | `callback_query` — `createbudgetcancel` | Any chat | Remove session; edit message with cancelled text |
+| `callback_query` — `chart:<budgetId>:<from>:<to>` | Any chat | Delete keyboard message; call `GET /budgets/{id}/summary`; send pie chart PNG |
+| `callback_query` — `summary:<budgetId>:<from>:<to>` | Any chat | Delete keyboard message; call `GET /budgets/{id}/summary`; send HTML `<pre>` table |
 | All other update types | — | Silently ignored; no reply sent |
 
 ---
@@ -520,6 +597,8 @@ createbudget - Create a new budget for this chat
 delete - Delete a purchase (reply to its message)
 setbudget - Switch the active budget for this chat
 setcurrency - Set your default currency (e.g. /setcurrency RUB)
+chart - Show spending as a pie chart (e.g. /chart or /chart 2026-01)
+summary - Show spending summary table (e.g. /summary or /summary 2026-01)
 ```
 
 **Full command list (register after Phase 5):**
@@ -529,6 +608,7 @@ createbudget - Create a new budget for this chat
 delete - Delete a purchase (reply to its message)
 setbudget - Switch the active budget for this chat
 setcurrency - Set your default currency (e.g. /setcurrency RUB)
-summary - Show spending summary for the current month
+chart - Show spending as a pie chart (e.g. /chart or /chart 2026-01)
+summary - Show spending summary table (e.g. /summary or /summary 2026-01)
 export - Export purchases as a CSV file
 ```

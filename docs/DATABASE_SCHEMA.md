@@ -101,12 +101,12 @@ CREATE TABLE chats (
 | `telegram_chat_id` | `BIGINT` | No | Telegram's chat ID. Negative for groups/supergroups; positive for private chats. |
 | `is_group` | `BOOLEAN` | No | `true` for group and supergroup chats, `false` for private |
 | `title` | `TEXT` | Yes | Group/channel title; `NULL` for private chats |
-| `active_budget_id` | `UUID` | Yes | FK → `budgets.id`. The budget currently active for this chat. `NULL` until the first purchase is recorded, at which point a personal budget is auto-created (or reused) and linked here. Can be changed via the `/setbudget` command. |
+| `active_budget_id` | `UUID` | Yes | FK → `budgets.id`. The budget currently active for this chat. `NULL` until a budget is explicitly created via `/createbudget` and assigned. Can be changed via the `/setbudget` command. |
 
 **Notes:**
 - A chat row is upserted the first time any message arrives from that chat.
 - `telegram_chat_id` is the lookup key when resolving a `MessageReference` during reply-based delete.
-- `active_budget_id` determines which budget purchases in this chat are charged to. The first purchase in a chat triggers auto-creation of the user's personal budget (if none exists) and sets `active_budget_id` to that budget. A user's personal budget is reused across all chats — it is created once and linked to each new chat on demand.
+- `active_budget_id` determines which budget purchases in this chat are charged to. If `NULL` when a purchase is attempted, the API returns HTTP 422 and the bot silently discards the message. A budget must be created via `/createbudget` before purchases can be recorded in this chat.
 
 ---
 
@@ -132,10 +132,10 @@ CREATE TABLE budgets (
 | `owner_id` | `UUID` | No | FK → `users.id` — the user who created the budget |
 | `currency` | `CHAR(3)` | No | ISO 4217 currency code (e.g. `USD`, `EUR`, `GBP`) |
 | `created_at` | `TIMESTAMPTZ` | No | UTC creation timestamp |
-| `is_personal` | `BOOLEAN` | No | `true` for auto-created personal budgets; `false` for all manually created shared budgets. Controls which chat types the budget may be assigned to: personal budgets may only be active in private chats; shared budgets may only be active in group chats. |
+| `is_personal` | `BOOLEAN` | No | `true` for personal budgets (created via `/createbudget` in a private chat); `false` for shared budgets (created in a group chat). Controls which chat types the budget may be assigned to: personal budgets may only be active in private chats; shared budgets may only be active in group chats. |
 
 **Notes:**
-- A personal budget (`is_personal = true`) is auto-created for a user on their first purchase in a private chat. It is never created for group chats.
+- Budgets are created explicitly via `/createbudget`. There is no auto-creation. `is_personal` is set automatically based on the chat type at creation time — private chat → `true`, group chat → `false`.
 - The owner is automatically added to `budget_members` with `role = 'owner'` when the budget is created.
 - Any user who records a purchase in a chat is automatically enrolled in that chat's active budget as a `'contributor'` if they are not already a member.
 
@@ -376,5 +376,5 @@ Scripts are embedded as assembly resources in `MyMoneyTrackingBot.Infrastructure
 - **`NUMERIC(18, 2)` for amounts.** Avoids floating-point rounding errors. Two decimal places cover all standard fiat currencies.
 - **Budget currency vs. original currency.** The `amount` column on `purchases` is always denominated in the budget's base currency. When a user records a purchase in a different currency (via a message token or `/setcurrency` default), the converted amount is stored in `amount` and the original pre-conversion values are preserved in `original_amount` / `original_currency`. Both optional columns are `NULL` when no conversion took place.
 - **JSONB for category keywords.** Allows flexible keyword list storage without a separate junction table. The `@>` operator enables efficient containment queries for keyword matching.
-- **Chat → Budget link via `active_budget_id`.** Each chat tracks which budget purchases are charged to. On the first purchase in a chat, `PurchaseService` calls `GetPersonalBudgetForUserAsync` to reuse an existing personal budget (or creates one via `CreatePersonalBudgetAsync`), then persists the link via `SetActiveBudgetAsync`. This means a user has exactly one personal budget across all their chats; the link is per-chat so group chats can have a different shared budget set independently by any member. The `/setbudget` command can reassign `active_budget_id` at any time.
+- **Chat → Budget link via `active_budget_id`.** Each chat tracks which budget purchases are charged to. A budget must be created explicitly via `/createbudget` and is linked to the chat at creation time. If a purchase is attempted in a chat with no active budget, the API returns 422 and the bot silently discards the message. The link is per-chat, so group chats can have a different shared budget set independently by any member. The `/setbudget` command can reassign `active_budget_id` at any time.
 - **Soft-delete not used.** Purchases are hard-deleted. If an audit log is needed in the future, `PurchaseDeletedEvent` provides the hook to write to a separate audit table before deletion.

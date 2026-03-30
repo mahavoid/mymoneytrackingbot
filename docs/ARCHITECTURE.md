@@ -149,9 +149,11 @@ Six tables: `users`, `chats`, `budgets`, `budget_members`, `categories`, `purcha
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/users/ensure` | Upsert a Telegram user |
+| `PUT` | `/users/{telegramUserId}/default-currency` | Set the user's default currency |
 | `POST` | `/purchases` | Record a new purchase |
 | `DELETE` | `/purchases/by-message` | Delete purchase by Telegram message reference |
 | `DELETE` | `/purchases/{id}` | Delete purchase by ID |
+| `GET` | `/budgets` | List all budgets the requesting user belongs to |
 | `GET` | `/budgets/{id}/summary` | Get budget summary (with optional date range) |
 | `POST` | `/budgets` | Create a new budget (name + currency required) |
 | `POST` | `/budgets/{id}/members` | Add a contributor to a budget |
@@ -168,7 +170,7 @@ Six tables: `users`, `chats`, `budgets`, `budget_members`, `categories`, `purcha
 
 - Uses the **`Telegram.Bot`** NuGet package
 - Uses `HttpClient` (via typed client / `IApiClient` wrapper) to call the backend API
-- **Polling** mode for local development; **Webhook** mode for production
+- **Polling** mode (current); **Webhook** mode planned for Phase 5
 - **Message parsing:** `RegexMessageParser` — a lightweight local regex parser in the Bot layer that matches patterns like `500 groceries`, `12.50 coffee` (see ADR for rationale)
 - `UpdateHandler` routes incoming `Message` updates:
   - Plain text → parse locally with `RegexMessageParser` → `POST /purchases`

@@ -1237,11 +1237,11 @@ public sealed class UpdateHandlerTests
     }
 
     // -------------------------------------------------------------------------
-    // /stats command
+    // /chart command
     // -------------------------------------------------------------------------
 
     [Fact]
-    public async Task Handle_StatsCommand_NoBudgets_SendsNoBudgetsMessage()
+    public async Task Handle_ChartCommand_NoBudgets_SendsNoBudgetsMessage()
     {
         // Arrange
         this.apiClient
@@ -1254,7 +1254,7 @@ public sealed class UpdateHandlerTests
             userId: 100L,
             chatId: 999L,
             chatType: ChatType.Private,
-            text: "/stats");
+            text: "/chart");
 
         // Act
         await this.sut.Handle(
@@ -1270,7 +1270,7 @@ public sealed class UpdateHandlerTests
     }
 
     [Fact]
-    public async Task Handle_StatsCommand_WithBudgets_SendsBudgetSelectionKeyboard()
+    public async Task Handle_ChartCommand_WithBudgets_SendsBudgetSelectionKeyboard()
     {
         // Arrange
         this.apiClient
@@ -1283,7 +1283,7 @@ public sealed class UpdateHandlerTests
             userId: 100L,
             chatId: 999L,
             chatType: ChatType.Private,
-            text: "/stats");
+            text: "/chart");
 
         // Act
         await this.sut.Handle(
@@ -1301,11 +1301,11 @@ public sealed class UpdateHandlerTests
         var allButtons = keyboard.InlineKeyboard.SelectMany(row => row).ToList();
         allButtons.Should().Contain(btn =>
             btn.CallbackData != null &&
-            btn.CallbackData.StartsWith($"stats:{DefaultBudgetResponse.Id}:"));
+            btn.CallbackData.StartsWith($"chart:{DefaultBudgetResponse.Id}:"));
     }
 
     [Fact]
-    public async Task Handle_StatsCommand_WithExplicitMonth_CallbackDataContainsThatMonth()
+    public async Task Handle_ChartCommand_WithExplicitMonth_CallbackDataContainsThatMonth()
     {
         // Arrange
         this.apiClient
@@ -1318,7 +1318,7 @@ public sealed class UpdateHandlerTests
             userId: 100L,
             chatId: 999L,
             chatType: ChatType.Private,
-            text: "/stats 2026-01");
+            text: "/chart 2026-01");
 
         // Act
         await this.sut.Handle(
@@ -1339,7 +1339,7 @@ public sealed class UpdateHandlerTests
     }
 
     [Fact]
-    public async Task Handle_StatsCallback_NoPurchases_SendsNoPurchasesMessage()
+    public async Task Handle_ChartCallback_NoPurchases_SendsNoPurchasesMessage()
     {
         // Arrange
         var budgetId = DefaultBudgetResponse.Id;
@@ -1363,7 +1363,7 @@ public sealed class UpdateHandlerTests
         var update = BuildCallbackUpdate(
             userId: 100L,
             chatId: 999L,
-            callbackData: $"stats:{budgetId}:2026-03-01:2026-03-31");
+            callbackData: $"chart:{budgetId}:2026-03-01:2026-03-31");
 
         // Act
         await this.sut.Handle(
@@ -1385,7 +1385,7 @@ public sealed class UpdateHandlerTests
     }
 
     [Fact]
-    public async Task Handle_StatsCallback_WithPurchases_SendsPieChartPhoto()
+    public async Task Handle_ChartCallback_WithPurchases_SendsPieChartPhoto()
     {
         // Arrange
         var budgetId = DefaultBudgetResponse.Id;
@@ -1421,7 +1421,7 @@ public sealed class UpdateHandlerTests
         var update = BuildCallbackUpdate(
             userId: 100L,
             chatId: 999L,
-            callbackData: $"stats:{budgetId}:2026-03-01:2026-03-31");
+            callbackData: $"chart:{budgetId}:2026-03-01:2026-03-31");
 
         // Act
         await this.sut.Handle(
