@@ -94,6 +94,18 @@ public sealed class UpdateHandlerTests
                 request: Arg.Any<AnswerCallbackQueryRequest>(),
                 cancellationToken: Arg.Any<CancellationToken>())
             .Returns(true);
+
+        this.botClient
+            .SendRequest(
+                request: Arg.Any<SendPhotoRequest>(),
+                cancellationToken: Arg.Any<CancellationToken>())
+            .Returns(new Message());
+
+        this.botClient
+            .SendRequest(
+                request: Arg.Any<DeleteMessageRequest>(),
+                cancellationToken: Arg.Any<CancellationToken>())
+            .Returns(true);
     }
 
     // -------------------------------------------------------------------------
@@ -530,40 +542,13 @@ public sealed class UpdateHandlerTests
     }
 
     [Fact]
-    public async Task Handle_DeleteConfirmCallback_WithMultiplePurchases_EditsMessageWithPluralText()
+    public async Task Handle_DeleteCommandWithMultiplePurchases_RepliesWithPluralMessage()
     {
         this.apiClient
             .DeletePurchaseByMessage(
                 request: Arg.Any<DeletePurchaseByMessageRequest>(),
                 ct: Arg.Any<CancellationToken>())
-            .Returns(new DeletePurchasesResponse(
-                DeletedPurchases: [DefaultPurchaseResponse, DefaultPurchaseResponse, DefaultPurchaseResponse]));
-
-        var update = BuildCallbackUpdate(
-            userId: 100L,
-            chatId: 999L,
-            callbackData: "deleteconfirm:42:100:0");
-
-        await this.sut.Handle(
-            update: update,
-            ct: CancellationToken.None);
-
-        await this.botClient
-            .Received(1)
-            .SendRequest(
-                request: Arg.Is<EditMessageTextRequest>(
-                    r => r.Text == "🗑 3 purchases deleted."),
-                cancellationToken: Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Handle_DeleteConfirmCallback_SendsDeletedPurchaseDetailsAsNewMessage()
-    {
-        this.apiClient
-            .DeletePurchaseByMessage(
-                request: Arg.Any<DeletePurchaseByMessageRequest>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(new DeletePurchasesResponse(DeletedPurchases: [DefaultPurchaseResponse]));
+            .Returns(new DeletePurchasesResponse(DeletedCount: 3));
 
         var update = BuildCallbackUpdate(
             userId: 100L,
@@ -578,13 +563,12 @@ public sealed class UpdateHandlerTests
             .Received(1)
             .SendRequest(
                 request: Arg.Is<SendMessageRequest>(
-                    r => r.Text.Contains(DefaultPurchaseResponse.Label)
-                      && r.Text.Contains(DefaultPurchaseResponse.CategoryName)),
+                    r => r.Text == "🗑 3 purchases deleted."),
                 cancellationToken: Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_DeleteConfirmCallback_ReturnsForbidden_EditsMessageWithPermissionError()
+    public async Task Handle_DeleteCommandReturnsForbidden_RepliesWithPermissionError()
     {
         this.apiClient
             .DeletePurchaseByMessage(
@@ -1232,6 +1216,209 @@ public sealed class UpdateHandlerTests
             .RecordPurchase(
                 request: Arg.Any<RecordPurchaseRequest>(),
                 ct: Arg.Any<CancellationToken>());
+    }
+
+    // -------------------------------------------------------------------------
+    // /stats command
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Handle_StatsCommand_NoBudgets_SendsNoBudgetsMessage()
+    {
+        // Arrange
+        this.apiClient
+            .GetUserBudgets(
+                telegramUserId: Arg.Any<long>(),
+                ct: Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        var update = BuildUpdate(
+            userId: 100L,
+            chatId: 999L,
+            chatType: ChatType.Private,
+            text: "/stats");
+
+        // Act
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        // Assert
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<SendMessageRequest>(r => r.Text.Contains("no budgets")),
+                cancellationToken: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_StatsCommand_WithBudgets_SendsBudgetSelectionKeyboard()
+    {
+        // Arrange
+        this.apiClient
+            .GetUserBudgets(
+                telegramUserId: Arg.Any<long>(),
+                ct: Arg.Any<CancellationToken>())
+            .Returns([DefaultBudgetResponse]);
+
+        var update = BuildUpdate(
+            userId: 100L,
+            chatId: 999L,
+            chatType: ChatType.Private,
+            text: "/stats");
+
+        // Act
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        // Assert
+        var sentMessage = this.botClient
+            .ReceivedCalls()
+            .Select(c => c.GetArguments()[0] as SendMessageRequest)
+            .FirstOrDefault(r => r?.ReplyMarkup is InlineKeyboardMarkup);
+
+        sentMessage.Should().NotBeNull();
+        var keyboard = (InlineKeyboardMarkup)sentMessage!.ReplyMarkup!;
+        var allButtons = keyboard.InlineKeyboard.SelectMany(row => row).ToList();
+        allButtons.Should().Contain(btn =>
+            btn.CallbackData != null &&
+            btn.CallbackData.StartsWith($"stats:{DefaultBudgetResponse.Id}:"));
+    }
+
+    [Fact]
+    public async Task Handle_StatsCommand_WithExplicitMonth_CallbackDataContainsThatMonth()
+    {
+        // Arrange
+        this.apiClient
+            .GetUserBudgets(
+                telegramUserId: Arg.Any<long>(),
+                ct: Arg.Any<CancellationToken>())
+            .Returns([DefaultBudgetResponse]);
+
+        var update = BuildUpdate(
+            userId: 100L,
+            chatId: 999L,
+            chatType: ChatType.Private,
+            text: "/stats 2026-01");
+
+        // Act
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        // Assert
+        var sentMessage = this.botClient
+            .ReceivedCalls()
+            .Select(c => c.GetArguments()[0] as SendMessageRequest)
+            .FirstOrDefault(r => r?.ReplyMarkup is InlineKeyboardMarkup);
+
+        sentMessage.Should().NotBeNull();
+        var keyboard = (InlineKeyboardMarkup)sentMessage!.ReplyMarkup!;
+        var button = keyboard.InlineKeyboard.SelectMany(row => row).First();
+        button.CallbackData.Should().Contain("2026-01-01");
+        button.CallbackData.Should().Contain("2026-01-31");
+    }
+
+    [Fact]
+    public async Task Handle_StatsCallback_NoPurchases_SendsNoPurchasesMessage()
+    {
+        // Arrange
+        var budgetId = DefaultBudgetResponse.Id;
+        var summary = new BudgetSummaryResponse(
+            BudgetId: budgetId,
+            Currency: "EUR",
+            TotalAmount: 0m,
+            From: new DateOnly(2026, 3, 1),
+            To: new DateOnly(2026, 3, 31),
+            Categories: []);
+
+        this.apiClient
+            .GetBudgetSummary(
+                budgetId: Arg.Any<Guid>(),
+                requestingTelegramUserId: Arg.Any<long>(),
+                from: Arg.Any<DateOnly?>(),
+                to: Arg.Any<DateOnly?>(),
+                ct: Arg.Any<CancellationToken>())
+            .Returns(summary);
+
+        var update = BuildCallbackUpdate(
+            userId: 100L,
+            chatId: 999L,
+            callbackData: $"stats:{budgetId}:2026-03-01:2026-03-31");
+
+        // Act
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        // Assert
+        await this.botClient
+            .Received(1)
+            .SendRequest(
+                request: Arg.Is<SendMessageRequest>(r => r.Text.Contains("No purchases")),
+                cancellationToken: Arg.Any<CancellationToken>());
+
+        await this.botClient
+            .DidNotReceive()
+            .SendRequest(
+                request: Arg.Any<SendPhotoRequest>(),
+                cancellationToken: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_StatsCallback_WithPurchases_SendsPieChartPhoto()
+    {
+        // Arrange
+        var budgetId = DefaultBudgetResponse.Id;
+        var summary = new BudgetSummaryResponse(
+            BudgetId: budgetId,
+            Currency: "EUR",
+            TotalAmount: 650m,
+            From: new DateOnly(2026, 3, 1),
+            To: new DateOnly(2026, 3, 31),
+            Categories:
+            [
+                new CategorySummaryResponse(
+                    CategoryId: Guid.NewGuid(),
+                    CategoryName: "Food",
+                    TotalAmount: 400m,
+                    PurchaseCount: 5),
+                new CategorySummaryResponse(
+                    CategoryId: Guid.NewGuid(),
+                    CategoryName: "Transport",
+                    TotalAmount: 250m,
+                    PurchaseCount: 3),
+            ]);
+
+        this.apiClient
+            .GetBudgetSummary(
+                budgetId: Arg.Any<Guid>(),
+                requestingTelegramUserId: Arg.Any<long>(),
+                from: Arg.Any<DateOnly?>(),
+                to: Arg.Any<DateOnly?>(),
+                ct: Arg.Any<CancellationToken>())
+            .Returns(summary);
+
+        var update = BuildCallbackUpdate(
+            userId: 100L,
+            chatId: 999L,
+            callbackData: $"stats:{budgetId}:2026-03-01:2026-03-31");
+
+        // Act
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        // Assert — photo was sent (chart generated successfully)
+        var photoRequest = this.botClient
+            .ReceivedCalls()
+            .Select(c => c.GetArguments()[0] as SendPhotoRequest)
+            .FirstOrDefault(r => r is not null);
+
+        photoRequest.Should().NotBeNull("a pie chart photo should have been sent");
+        photoRequest!.Caption.Should().Contain("EUR");
+        photoRequest.Caption.Should().Contain("650");
     }
 
     // -------------------------------------------------------------------------
