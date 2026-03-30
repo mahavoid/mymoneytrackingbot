@@ -358,9 +358,9 @@
 
 ### 5.2 Summary & Reporting Commands
 
-- [ ] `BudgetService.GetBudgetSummary` — full implementation with date-range filtering, totals per category, per-user breakdown
-- [ ] Bot: `/summary` → current month summary; `/summary YYYY-MM` for a specific month
-- [ ] API: `GET /budgets/{id}/summary?from=...&to=...` response model finalised
+- [x] `BudgetService.GetBudgetSummary` — full implementation with date-range filtering, totals per category
+- [x] Bot: `/summary` → current month summary; `/summary YYYY-MM` for a specific month — sends HTML `<pre>` table (Category / Amount / # / %)
+- [x] API: `GET /budgets/{id}/summary?from=...&to=...` response model finalised
 - [ ] _(Deferred)_ `/export csv` — stream CSV of purchases for the requested period
 
 ### 5.3 Proactive Notifications
