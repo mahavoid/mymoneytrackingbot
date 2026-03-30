@@ -390,12 +390,6 @@
 - [ ] Secrets management documentation (dotnet user-secrets locally; environment variables / Vault in production)
 - [ ] README.md — quick-start guide, environment variable reference, how to run locally and in Docker
 
-### 5.7 Remaining Documentation
-
-- [ ] Update `ARCHITECTURE.md` with any decisions that changed during implementation
-- [ ] `CONTRIBUTING.md` — branching strategy, PR checklist, running tests locally
-- [ ] Changelog (`CHANGELOG.md`) for v1.0.0 release
-
 ---
 
 ## Summary Table

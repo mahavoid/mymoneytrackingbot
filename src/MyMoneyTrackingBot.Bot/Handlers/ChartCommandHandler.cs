@@ -7,20 +7,20 @@ using Telegram.Bot.Types.ReplyMarkups;
 
 namespace MyMoneyTrackingBot.Bot.Handlers;
 
-public sealed class StatsCommandHandler : CommandHandler
+public sealed class ChartCommandHandler : CommandHandler
 {
-    private const string CallbackPrefix = "stats:";
+    private const string CallbackPrefix = "chart:";
 
     private readonly ITelegramBotClient botClient;
     private readonly IApiClient apiClient;
     private readonly PieChartGenerator chartGenerator;
-    private readonly ILogger<StatsCommandHandler> logger;
+    private readonly ILogger<ChartCommandHandler> logger;
 
-    public StatsCommandHandler(
+    public ChartCommandHandler(
         ITelegramBotClient botClient,
         IApiClient apiClient,
         PieChartGenerator chartGenerator,
-        ILogger<StatsCommandHandler> logger)
+        ILogger<ChartCommandHandler> logger)
     {
         this.botClient = botClient;
         this.apiClient = apiClient;
@@ -28,7 +28,7 @@ public sealed class StatsCommandHandler : CommandHandler
         this.logger = logger;
     }
 
-    public override string CommandPrefix => "/stats";
+    public override string CommandPrefix => "/chart";
 
     public override bool CanHandleCallback(string callbackData) =>
         callbackData.StartsWith(CallbackPrefix, StringComparison.Ordinal);
@@ -182,8 +182,8 @@ public sealed class StatsCommandHandler : CommandHandler
 
     private static (DateOnly From, DateOnly To) ParseDateRange(string text)
     {
-        var afterCommand = text.Length > "/stats".Length
-            ? text["/stats".Length..].Trim()
+        var afterCommand = text.Length > "/chart".Length
+            ? text["/chart".Length..].Trim()
             : string.Empty;
 
         if (afterCommand.StartsWith('@'))

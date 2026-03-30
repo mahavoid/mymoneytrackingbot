@@ -46,11 +46,16 @@ public sealed class UpdateHandlerFactory
             sessionStore: this.sessionStore,
             logger: this.loggerFactory.CreateLogger<CreateBudgetCommandHandler>());
 
-        var statsHandler = new StatsCommandHandler(
+        var statsHandler = new ChartCommandHandler(
             botClient: this.botClient,
             apiClient: this.apiClient,
             chartGenerator: new PieChartGenerator(),
-            logger: this.loggerFactory.CreateLogger<StatsCommandHandler>());
+            logger: this.loggerFactory.CreateLogger<ChartCommandHandler>());
+
+        var summaryHandler = new SummaryCommandHandler(
+            botClient: this.botClient,
+            apiClient: this.apiClient,
+            logger: this.loggerFactory.CreateLogger<SummaryCommandHandler>());
 
         IReadOnlyList<CommandHandler> handlers =
         [
@@ -61,6 +66,7 @@ public sealed class UpdateHandlerFactory
             setBudgetHandler,
             createBudgetHandler,
             statsHandler,
+            summaryHandler,
             new CreateBudgetTextInputHandler(botClient: this.botClient, sessionStore: this.sessionStore),
             new PurchaseHandler(
                 botClient: this.botClient,
