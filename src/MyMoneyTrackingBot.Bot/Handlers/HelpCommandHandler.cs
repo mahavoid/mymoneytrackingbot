@@ -52,6 +52,9 @@ public sealed class HelpCommandHandler : CommandHandler
 
               /delete — Delete a purchase. Reply to the original purchase message with /delete and confirm.
 
+              /stats — Show a spending pie chart for the current month.
+              Add a month to view a specific month: `/stats 2026-01`
+
               /start — Show the welcome message.
               """
             : """
@@ -78,6 +81,9 @@ public sealed class HelpCommandHandler : CommandHandler
               Example: `/setcurrency EUR`
 
               /delete — Delete a purchase. Reply to the original purchase message with /delete and confirm.
+
+              /stats — Show a spending pie chart for the current month.
+              Add a month to view a specific month: `/stats 2026-01`
 
               /start — Show the welcome message.
               """;

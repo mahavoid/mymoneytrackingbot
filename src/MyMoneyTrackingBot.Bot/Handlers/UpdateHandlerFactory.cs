@@ -1,4 +1,5 @@
 using MyMoneyTrackingBot.Bot.ApiClient;
+using MyMoneyTrackingBot.Bot.Charts;
 using MyMoneyTrackingBot.Bot.MessageParsing;
 using MyMoneyTrackingBot.Bot.Sessions;
 using Telegram.Bot;
@@ -45,6 +46,12 @@ public sealed class UpdateHandlerFactory
             sessionStore: this.sessionStore,
             logger: this.loggerFactory.CreateLogger<CreateBudgetCommandHandler>());
 
+        var statsHandler = new StatsCommandHandler(
+            botClient: this.botClient,
+            apiClient: this.apiClient,
+            chartGenerator: new PieChartGenerator(),
+            logger: this.loggerFactory.CreateLogger<StatsCommandHandler>());
+
         IReadOnlyList<CommandHandler> handlers =
         [
             new StartCommandHandler(botClient: this.botClient),
@@ -53,6 +60,7 @@ public sealed class UpdateHandlerFactory
             deleteHandler,
             setBudgetHandler,
             createBudgetHandler,
+            statsHandler,
             new CreateBudgetTextInputHandler(botClient: this.botClient, sessionStore: this.sessionStore),
             new PurchaseHandler(
                 botClient: this.botClient,

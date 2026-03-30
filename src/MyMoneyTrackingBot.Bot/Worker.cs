@@ -15,6 +15,7 @@ public sealed class Worker : BackgroundService
         new BotCommand { Command = "setbudget", Description = "Switch active budget" },
         new BotCommand { Command = "setcurrency", Description = "Set your default currency (e.g. /setcurrency USD)" },
         new BotCommand { Command = "delete", Description = "Delete a purchase (reply to it with this command)" },
+        new BotCommand { Command = "stats", Description = "Show spending stats as a pie chart (e.g. /stats or /stats 2026-01)" },
     ];
 
     private static readonly BotCommand[] GroupCommands =
@@ -25,6 +26,7 @@ public sealed class Worker : BackgroundService
         new BotCommand { Command = "setbudget", Description = "Switch active budget for this chat" },
         new BotCommand { Command = "setcurrency", Description = "Set your default currency (e.g. /setcurrency USD)" },
         new BotCommand { Command = "delete", Description = "Delete a purchase (reply to it with this command)" },
+        new BotCommand { Command = "stats", Description = "Show spending stats as a pie chart (e.g. /stats or /stats 2026-01)" },
     ];
 
     private readonly ITelegramBotClient botClient;
