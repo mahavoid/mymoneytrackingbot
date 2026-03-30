@@ -171,7 +171,7 @@ Six tables: `users`, `chats`, `budgets`, `budget_members`, `categories`, `purcha
 - Uses the **`Telegram.Bot`** NuGet package
 - Uses `HttpClient` (via typed client / `IApiClient` wrapper) to call the backend API
 - **Polling** mode (current); **Webhook** mode planned for Phase 5
-- **Message parsing:** `RegexMessageParser` — a lightweight local regex parser in the Bot layer that matches patterns like `500 groceries`, `12.50 coffee` (see ADR for rationale)
+- **Message parsing:** `RegexMessageParser` — a lightweight local regex parser in the Bot layer that matches patterns like `500 groceries`, `12.50 coffee`, `=500-150 RUB еда` (see ADR for rationale); amounts prefixed with `=` are evaluated as arithmetic expressions before recording
 - `UpdateHandler` routes incoming `Message` updates:
   - Plain text → parse locally with `RegexMessageParser` → `POST /purchases`
   - `/delete` reply → extract `reply_to_message.message_id` → `DELETE /purchases/by-message`

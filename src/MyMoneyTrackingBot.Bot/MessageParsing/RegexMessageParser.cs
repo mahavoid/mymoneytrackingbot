@@ -43,6 +43,13 @@ public sealed partial class RegexMessageParser
         cultureName: "")]
     private static partial Regex CurrencyPrefixPattern();
 
+    // Matches a single token in a calculator expression: either a number (with optional decimal) or an operator
+    [GeneratedRegex(
+        pattern: @"\d+(?:[.,]\d+)?|[+\-*/]",
+        options: RegexOptions.None,
+        cultureName: "")]
+    private static partial Regex ExpressionTokenPattern();
+
     public IReadOnlyList<ParsedPurchaseLine> Parse(string messageText)
     {
         var lines = messageText.Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -111,6 +118,9 @@ public sealed partial class RegexMessageParser
 
     private static decimal? TryParseAmount(string token)
     {
+        if (token.StartsWith('='))
+            return TryEvaluateExpression(token[1..]);
+
         // Thousands format: digits{1-3} followed by one or more (,digits{3}) groups
         // optionally followed by a dot-decimal part, e.g. 1,000 / 1,000,000 / 1,000.50
         if (ThousandsPattern().IsMatch(token))
@@ -147,6 +157,81 @@ public sealed partial class RegexMessageParser
             provider: CultureInfo.InvariantCulture,
             result: out var result)
             ? result
+            : null;
+    }
+
+    // Evaluates a simple arithmetic expression with +, -, *, / and proper operator precedence.
+    // Supports integer and decimal (dot or comma) operands; no parentheses.
+    // Returns null for invalid expressions, division by zero, or non-positive results.
+    private static decimal? TryEvaluateExpression(string expr)
+    {
+        if (string.IsNullOrWhiteSpace(expr))
+            return null;
+
+        var matches = ExpressionTokenPattern().Matches(expr);
+
+        // At least one token required; total token count must be odd (num [op num]*)
+        if (matches.Count == 0 || matches.Count % 2 == 0)
+            return null;
+
+        // Ensure the expression contains nothing beyond recognised tokens
+        var reconstructed = string.Concat(matches.Cast<Match>().Select(m => m.Value));
+        if (reconstructed != expr)
+            return null;
+
+        // Two-pass evaluation: resolve * and / immediately, accumulate + and - as terms
+        var firstNum = TryParseExpressionNumber(matches[0].Value);
+        if (firstNum is null)
+            return null;
+
+        decimal current = firstNum.Value;
+        char pendingSign = '+';
+        var terms = new List<(decimal value, char sign)>(matches.Count / 2 + 1);
+
+        for (var i = 1; i < matches.Count; i += 2)
+        {
+            var op = matches[i].Value[0];
+            var right = TryParseExpressionNumber(matches[i + 1].Value);
+
+            if (right is null)
+                return null;
+
+            if (op == '*')
+            {
+                current *= right.Value;
+            }
+            else if (op == '/')
+            {
+                if (right.Value == 0)
+                    return null;
+                current /= right.Value;
+            }
+            else
+            {
+                terms.Add((current, pendingSign));
+                current = right.Value;
+                pendingSign = op;
+            }
+        }
+
+        terms.Add((current, pendingSign));
+
+        decimal result = 0;
+        foreach (var (value, sign) in terms)
+            result += sign == '-' ? -value : value;
+
+        return result > 0 ? result : null;
+    }
+
+    private static decimal? TryParseExpressionNumber(string token)
+    {
+        var normalised = token.Replace(',', '.');
+        return decimal.TryParse(
+            s: normalised,
+            style: NumberStyles.Number,
+            provider: CultureInfo.InvariantCulture,
+            result: out var value)
+            ? value
             : null;
     }
 }

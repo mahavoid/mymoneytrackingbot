@@ -31,6 +31,11 @@ public sealed class HelpCommandHandler : CommandHandler
                 `12.50 coffee`
                 `1000 RUB rent`
 
+              You can use a math expression as the amount — prefix it with `=`:
+                `=500-150 RUB еда`
+                `=698/2 такси`
+                `=128+300+150+150 продукты`
+
               You can record several at once — one per line:
                 `500 groceries`
                 `12.50 coffee`
@@ -65,6 +70,11 @@ public sealed class HelpCommandHandler : CommandHandler
                 `500 groceries`
                 `12.50 coffee`
                 `1000 RUB rent`
+
+              You can use a math expression as the amount — prefix it with `=`:
+                `=500-150 RUB еда`
+                `=698/2 такси`
+                `=128+300+150+150 продукты`
 
               Lines starting with `#` are ignored (useful for notes):
                 `# expenses from today`
