@@ -139,20 +139,16 @@ public sealed class DeleteCommandHandler : CommandHandler
                     IsAdmin: isAdmin),
                 ct: ct);
 
-            var replyText = result.DeletedCount == 1
-                ? "🗑 Purchase deleted."
-                : $"🗑 {result.DeletedCount} purchases deleted.";
+            var header = result.DeletedCount == 1
+                ? "🗑 Purchase deleted:"
+                : $"🗑 {result.DeletedCount} purchases deleted:";
+
+            var lines = result.DeletedPurchases.Select(BuildDeletionLine);
 
             await this.botClient.EditMessageText(
                 chatId: message.Chat.Id,
                 messageId: message.MessageId,
-                text: replyText,
-                cancellationToken: ct);
-
-            var lines = result.DeletedPurchases.Select(BuildDeletionLine).ToList();
-            await this.botClient.SendMessage(
-                chatId: message.Chat.Id,
-                text: string.Join('\n', lines),
+                text: header + "\n" + string.Join('\n', lines),
                 cancellationToken: ct);
         }
         catch (ApiException ex) when (ex.StatusCode == 403)

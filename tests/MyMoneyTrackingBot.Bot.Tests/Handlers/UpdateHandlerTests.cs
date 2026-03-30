@@ -537,7 +537,9 @@ public sealed class UpdateHandlerTests
             .Received(1)
             .SendRequest(
                 request: Arg.Is<EditMessageTextRequest>(
-                    r => r.Text == "🗑 Purchase deleted."),
+                    r => r.Text.StartsWith("🗑 Purchase deleted:")
+                         && r.Text.Contains("groceries")
+                         && r.Text.Contains("500")),
                 cancellationToken: Arg.Any<CancellationToken>());
     }
 
@@ -548,7 +550,23 @@ public sealed class UpdateHandlerTests
             .DeletePurchaseByMessage(
                 request: Arg.Any<DeletePurchaseByMessageRequest>(),
                 ct: Arg.Any<CancellationToken>())
-            .Returns(new DeletePurchasesResponse(DeletedCount: 3));
+            .Returns(new DeletePurchasesResponse(DeletedPurchases: Enumerable.Range(0, 3)
+                .Select(_ => new PurchaseResponse(
+                    Id: Guid.NewGuid(),
+                    BudgetId: Guid.NewGuid(),
+                    UserId: Guid.NewGuid(),
+                    ChatId: Guid.NewGuid(),
+                    CategoryId: Guid.NewGuid(),
+                    CategoryName: "test",
+                    Amount: 1m,
+                    Currency: "USD",
+                    Label: "test",
+                    Comment: null,
+                    OriginalAmount: null,
+                    OriginalCurrency: null,
+                    TelegramMessageId: 0,
+                    CreatedAt: DateTimeOffset.UtcNow))
+                .ToList()));
 
         var update = BuildCallbackUpdate(
             userId: 100L,
@@ -562,8 +580,8 @@ public sealed class UpdateHandlerTests
         await this.botClient
             .Received(1)
             .SendRequest(
-                request: Arg.Is<SendMessageRequest>(
-                    r => r.Text == "🗑 3 purchases deleted."),
+                request: Arg.Is<EditMessageTextRequest>(
+                    r => r.Text.StartsWith("🗑 3 purchases deleted:")),
                 cancellationToken: Arg.Any<CancellationToken>());
     }
 
