@@ -23,6 +23,8 @@ public interface IBudgetService
         long telegramChatId,
         Guid budgetId,
         long requestingTelegramUserId,
+        bool isGroup,
+        Option<string> title,
         CancellationToken ct = default);
 
     Task<IReadOnlyList<BudgetDto>> GetBudgetsForUser(

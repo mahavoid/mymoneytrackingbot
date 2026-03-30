@@ -325,7 +325,9 @@ public sealed partial class HttpApiClientTests
         // Arrange
         var request = new SetActiveBudgetRequest(
             BudgetId: BudgetId,
-            RequestingTelegramUserId: 100L);
+            RequestingTelegramUserId: 100L,
+            IsGroup: true,
+            Title: "Test Group");
 
         this.handler.NextResponse = new HttpResponseMessage(HttpStatusCode.NoContent);
 

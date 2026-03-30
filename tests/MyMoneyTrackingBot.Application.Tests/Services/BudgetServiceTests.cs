@@ -355,10 +355,13 @@ public sealed class BudgetServiceTests
             currency: "EUR",
             isPersonal: true);
         this.chatRepository
-            .GetByTelegramChatId(
+            .Upsert(
                 telegramChatId: 999L,
+                isGroup: false,
+                title: Arg.Any<Option<string>>(),
+                activeBudgetId: Arg.Any<Option<Guid>>(),
                 ct: Arg.Any<CancellationToken>())
-            .Returns(DefaultChat.Some());
+            .Returns(DefaultChat);
         this.userRepository
             .GetByTelegramUserId(
                 telegramUserId: 100L,
@@ -380,7 +383,9 @@ public sealed class BudgetServiceTests
         await this.sut.SetActiveBudgetForChat(
             telegramChatId: 999L,
             budgetId: budget.Id,
-            requestingTelegramUserId: 100L);
+            requestingTelegramUserId: 100L,
+            isGroup: false,
+            title: Option.None<string>());
 
         // Assert
         await this.chatRepository.Received(1).SetActiveBudget(
@@ -390,34 +395,17 @@ public sealed class BudgetServiceTests
     }
 
     [Fact]
-    public async Task SetActiveBudgetForChat_ThrowsChatNotFoundException_WhenChatNotFound()
-    {
-        // Arrange
-        this.chatRepository
-            .GetByTelegramChatId(
-                telegramChatId: Arg.Any<long>(),
-                ct: Arg.Any<CancellationToken>())
-            .Returns(Option.None<Chat>());
-
-        // Act
-        var act = () => this.sut.SetActiveBudgetForChat(
-            telegramChatId: 999L,
-            budgetId: Guid.NewGuid(),
-            requestingTelegramUserId: 100L);
-
-        // Assert
-        await act.Should().ThrowAsync<ChatNotFoundException>();
-    }
-
-    [Fact]
     public async Task SetActiveBudgetForChat_ThrowsUserNotFoundException_WhenUserNotFound()
     {
         // Arrange
         this.chatRepository
-            .GetByTelegramChatId(
+            .Upsert(
                 telegramChatId: 999L,
+                isGroup: false,
+                title: Arg.Any<Option<string>>(),
+                activeBudgetId: Arg.Any<Option<Guid>>(),
                 ct: Arg.Any<CancellationToken>())
-            .Returns(DefaultChat.Some());
+            .Returns(DefaultChat);
         this.userRepository
             .GetByTelegramUserId(
                 telegramUserId: Arg.Any<long>(),
@@ -428,7 +416,9 @@ public sealed class BudgetServiceTests
         var act = () => this.sut.SetActiveBudgetForChat(
             telegramChatId: 999L,
             budgetId: Guid.NewGuid(),
-            requestingTelegramUserId: 100L);
+            requestingTelegramUserId: 100L,
+            isGroup: false,
+            title: Option.None<string>());
 
         // Assert
         await act.Should().ThrowAsync<UserNotFoundException>();
@@ -439,10 +429,13 @@ public sealed class BudgetServiceTests
     {
         // Arrange
         this.chatRepository
-            .GetByTelegramChatId(
+            .Upsert(
                 telegramChatId: 999L,
+                isGroup: false,
+                title: Arg.Any<Option<string>>(),
+                activeBudgetId: Arg.Any<Option<Guid>>(),
                 ct: Arg.Any<CancellationToken>())
-            .Returns(DefaultChat.Some());
+            .Returns(DefaultChat);
         this.userRepository
             .GetByTelegramUserId(
                 telegramUserId: 100L,
@@ -458,7 +451,9 @@ public sealed class BudgetServiceTests
         var act = () => this.sut.SetActiveBudgetForChat(
             telegramChatId: 999L,
             budgetId: Guid.NewGuid(),
-            requestingTelegramUserId: 100L);
+            requestingTelegramUserId: 100L,
+            isGroup: false,
+            title: Option.None<string>());
 
         // Assert
         await act.Should().ThrowAsync<BudgetNotFoundException>();
@@ -474,10 +469,13 @@ public sealed class BudgetServiceTests
             name: "Shared",
             currency: "EUR");
         this.chatRepository
-            .GetByTelegramChatId(
+            .Upsert(
                 telegramChatId: 999L,
+                isGroup: false,
+                title: Arg.Any<Option<string>>(),
+                activeBudgetId: Arg.Any<Option<Guid>>(),
                 ct: Arg.Any<CancellationToken>())
-            .Returns(DefaultChat.Some());
+            .Returns(DefaultChat);
         this.userRepository
             .GetByTelegramUserId(
                 telegramUserId: 100L,
@@ -499,7 +497,9 @@ public sealed class BudgetServiceTests
         var act = () => this.sut.SetActiveBudgetForChat(
             telegramChatId: 999L,
             budgetId: budgetId,
-            requestingTelegramUserId: 100L);
+            requestingTelegramUserId: 100L,
+            isGroup: false,
+            title: Option.None<string>());
 
         // Assert
         await act.Should().ThrowAsync<ForbiddenException>();
@@ -520,10 +520,13 @@ public sealed class BudgetServiceTests
             currency: "EUR",
             isPersonal: true);
         this.chatRepository
-            .GetByTelegramChatId(
+            .Upsert(
                 telegramChatId: 999L,
+                isGroup: true,
+                title: Arg.Any<Option<string>>(),
+                activeBudgetId: Arg.Any<Option<Guid>>(),
                 ct: Arg.Any<CancellationToken>())
-            .Returns(groupChat.Some());
+            .Returns(groupChat);
         this.userRepository
             .GetByTelegramUserId(
                 telegramUserId: 100L,
@@ -545,7 +548,9 @@ public sealed class BudgetServiceTests
         var act = () => this.sut.SetActiveBudgetForChat(
             telegramChatId: 999L,
             budgetId: personalBudget.Id,
-            requestingTelegramUserId: 100L);
+            requestingTelegramUserId: 100L,
+            isGroup: true,
+            title: Option.None<string>());
 
         // Assert
         await act.Should().ThrowAsync<BudgetTypeMismatchException>();
@@ -560,10 +565,13 @@ public sealed class BudgetServiceTests
             name: "Family",
             currency: "EUR");
         this.chatRepository
-            .GetByTelegramChatId(
+            .Upsert(
                 telegramChatId: 999L,
+                isGroup: false,
+                title: Arg.Any<Option<string>>(),
+                activeBudgetId: Arg.Any<Option<Guid>>(),
                 ct: Arg.Any<CancellationToken>())
-            .Returns(DefaultChat.Some());
+            .Returns(DefaultChat);
         this.userRepository
             .GetByTelegramUserId(
                 telegramUserId: 100L,
@@ -585,7 +593,9 @@ public sealed class BudgetServiceTests
         var act = () => this.sut.SetActiveBudgetForChat(
             telegramChatId: 999L,
             budgetId: sharedBudget.Id,
-            requestingTelegramUserId: 100L);
+            requestingTelegramUserId: 100L,
+            isGroup: false,
+            title: Option.None<string>());
 
         // Assert
         await act.Should().ThrowAsync<BudgetTypeMismatchException>();
