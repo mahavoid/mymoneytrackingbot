@@ -177,18 +177,19 @@ internal sealed class BudgetService : IBudgetService
         long telegramChatId,
         Guid budgetId,
         long requestingTelegramUserId,
+        bool isGroup,
+        Option<string> title,
         CancellationToken ct = default)
     {
         await this.unitOfWork.Begin(ct);
         try
         {
-            var chatOption = await this.chatRepository.GetByTelegramChatId(
+            var chat = await this.chatRepository.Upsert(
                 telegramChatId: telegramChatId,
+                isGroup: isGroup,
+                title: title,
+                activeBudgetId: Option.None<Guid>(),
                 ct: ct);
-
-            var chat = chatOption.Match(
-                some: c => c,
-                none: () => throw new ChatNotFoundException(telegramChatId));
 
             var requestingUserOption = await this.userRepository.GetByTelegramUserId(
                 telegramUserId: requestingTelegramUserId,

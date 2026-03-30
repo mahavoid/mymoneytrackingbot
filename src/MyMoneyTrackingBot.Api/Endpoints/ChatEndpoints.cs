@@ -1,3 +1,4 @@
+using Optional;
 using MyMoneyTrackingBot.Api.Models.Requests;
 using MyMoneyTrackingBot.Application.Abstractions;
 
@@ -21,6 +22,8 @@ internal static class ChatEndpoints
                 telegramChatId: telegramChatId,
                 budgetId: request.BudgetId,
                 requestingTelegramUserId: request.RequestingTelegramUserId,
+                isGroup: request.IsGroup,
+                title: request.Title is not null ? request.Title.Some() : Option.None<string>(),
                 ct: ct);
 
             return Results.NoContent();

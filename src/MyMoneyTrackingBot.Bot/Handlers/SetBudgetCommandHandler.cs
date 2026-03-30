@@ -2,6 +2,7 @@ using MyMoneyTrackingBot.Bot.ApiClient;
 using MyMoneyTrackingBot.Bot.ApiClient.Models;
 using Telegram.Bot;
 using Telegram.Bot.Types;
+using Telegram.Bot.Types.Enums;
 using Telegram.Bot.Types.ReplyMarkups;
 
 namespace MyMoneyTrackingBot.Bot.Handlers;
@@ -92,7 +93,9 @@ public sealed class SetBudgetCommandHandler : CommandHandler
                 telegramChatId: message.Chat.Id,
                 request: new SetActiveBudgetRequest(
                     BudgetId: budgetId,
-                    RequestingTelegramUserId: from.Id),
+                    RequestingTelegramUserId: from.Id,
+                    IsGroup: message.Chat.Type != ChatType.Private,
+                    Title: message.Chat.Title),
                 ct: ct);
 
             await this.botClient.EditMessageText(
