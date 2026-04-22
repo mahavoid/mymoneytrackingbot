@@ -32,7 +32,7 @@ internal static class PurchaseEndpoints
                     ? request.Comment.Some()
                     : Option.None<string>(),
                 currency: request.Currency is not null
-                    ? request.Currency.Some()
+                    ? request.Currency.ToUpperInvariant().Some()
                     : Option.None<string>(),
                 telegramMessageId: request.TelegramMessageId,
                 ct: ct);

@@ -41,7 +41,7 @@ Purchases are recorded by sending a **plain text message** — no command prefix
 <amount> <label>
 ```
 
-An optional **currency token** — exactly three uppercase letters (e.g. `RUB`, `USD`, `GBP`) — may appear immediately after the amount. When present it overrides both the user's default currency and the budget's currency for that line only.
+An optional **currency token** — exactly three letters, case-insensitive (e.g. `RUB`, `rub`, `Usd`) — may appear immediately after the amount. When present it overrides both the user's default currency and the budget's currency for that line only.
 
 Each line in a message is processed independently. The optional `# <comment>` suffix attaches a free-text note to a purchase — **stored as-is but never used for categorization**. A line that begins with `#` (with no amount before it) is a **comment-only line** and is entirely ignored by the bot — nothing is saved and no reply is sent for that line.
 
@@ -54,6 +54,7 @@ Each line in a message is processed independently. The optional `# <comment>` su
 | Decimal amount (comma) | `12,50 coffee` | `12.50` | _(none)_ | `coffee` | _(none)_ |
 | Thousands separator | `1,000 taxi` | `1000.00` | _(none)_ | `taxi` | _(none)_ |
 | With currency token | `500 RUB groceries` | `500.00` | `RUB` | `groceries` | _(none)_ |
+| With lowercase currency token | `500 rub groceries` | `500.00` | `RUB` | `groceries` | _(none)_ |
 | Currency + comment | `500 RUB groceries # lidl` | `500.00` | `RUB` | `groceries` | `lidl` |
 | Multi-word label | `85 phone bill` | `85.00` | _(none)_ | `phone bill` | _(none)_ |
 | Cyrillic label | `300 продукты` | `300.00` | _(none)_ | `продукты` | _(none)_ |
@@ -99,7 +100,7 @@ This is useful for leaving context notes in a group chat without triggering the 
 
 > **Rules:**
 > - The amount must come **first** on its line, followed by at least one space, then optionally a currency token, then the label.
-> - **Currency token:** the word immediately after the amount is treated as a currency code if it matches `^[A-Z]{3}$` (exactly three uppercase ASCII letters). If it matches, it is consumed as the currency and the remainder of the line (before any `#`) becomes the label. If it does not match, the full post-amount text (before `#`) is the label and no currency is parsed.
+> - **Currency token:** the word immediately after the amount is treated as a currency code if it matches three ASCII letters, case-insensitively. It is normalized to uppercase when saved and displayed. If it matches, it is consumed as the currency and the remainder of the line (before any `#`) becomes the label. If it does not match, the full post-amount text (before `#`) is the label and no currency is parsed.
 > - **Comma disambiguation:** a comma is treated as a **thousands separator** if it is followed by exactly three digits (e.g. `1,000` → `1000.00`, `12,500` → `12500.00`). Otherwise it is treated as a **decimal separator** (e.g. `12,50` → `12.50`). Both rules cannot match simultaneously, so there is no ambiguity.
 > - The comment separator is ` # ` (space, hash, space). Everything after it to the end of the line is the comment.
 > - A line that **starts with `#`** (no amount before it) is a comment-only line and is fully ignored.

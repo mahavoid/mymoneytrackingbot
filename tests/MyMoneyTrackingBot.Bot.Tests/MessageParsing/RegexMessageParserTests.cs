@@ -91,6 +91,28 @@ public sealed class RegexMessageParserTests
         result[0].Label.Should().Be("продукты");
     }
 
+    [Fact]
+    public void Parse_LowercaseCurrencyToken_NormalizesCurrencyToUppercase()
+    {
+        var result = this.sut.Parse("100 rub taxi");
+
+        result.Should().HaveCount(1);
+        result[0].Amount.Should().Be(100m);
+        result[0].Currency.Should().Be("RUB");
+        result[0].Label.Should().Be("taxi");
+    }
+
+    [Fact]
+    public void Parse_MixedCaseCurrencyToken_NormalizesCurrencyToUppercase()
+    {
+        var result = this.sut.Parse("100 rUb taxi");
+
+        result.Should().HaveCount(1);
+        result[0].Amount.Should().Be(100m);
+        result[0].Currency.Should().Be("RUB");
+        result[0].Label.Should().Be("taxi");
+    }
+
     // -------------------------------------------------------------------------
     // Comment handling
     // -------------------------------------------------------------------------

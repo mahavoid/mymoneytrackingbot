@@ -28,8 +28,8 @@ public sealed class RecordPurchaseRequestValidator : AbstractValidator<RecordPur
             .When(x => x.Comment is not null);
 
         RuleFor(x => x.Currency)
-            .Matches("^[A-Z]{3}$")
-            .WithMessage("Currency must be a 3-letter uppercase ISO code.")
+            .Matches("^[A-Za-z]{3}$")
+            .WithMessage("Currency must be a 3-letter ISO code.")
             .When(x => x.Currency is not null);
 
         RuleFor(x => x.TelegramMessageId)

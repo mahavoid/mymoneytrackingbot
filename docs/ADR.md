@@ -38,7 +38,7 @@ A purchase can only be deleted by the user who recorded it (the author) or, in g
 
 ### Currency Resolution Order
 
-When a purchase message includes a currency token (e.g. `500 RUB groceries`), that currency is used. If no currency is specified in the message, the user's `default_currency` (set via `/setcurrency`) is used. If the user has no default, the budget's base currency is used and no conversion is performed. This three-level cascade (`message → user default → budget`) keeps explicit intent highest-priority while providing a useful per-user fallback without requiring every message to include a currency code.
+When a purchase message includes a currency token (e.g. `500 RUB groceries` or `500 rub groceries`), that currency is used. Purchase-message currency tokens are parsed case-insensitively and normalized to uppercase before reaching the application layer. If no currency is specified in the message, the user's `default_currency` (set via `/setcurrency`) is used. If the user has no default, the budget's base currency is used and no conversion is performed. This three-level cascade (`message → user default → budget`) keeps explicit intent highest-priority while providing a useful per-user fallback without requiring every message to include a currency code.
 
 ### EUR as the On-Demand Rate Cache Base Currency
 
