@@ -35,11 +35,11 @@ public sealed partial class RegexMessageParser
         cultureName: "")]
     private static partial Regex ThousandsPattern();
 
-    // Currency prefix: optional 3-uppercase-letter token at the start of the label, e.g. "RUB groceries"
+    // Currency prefix: optional 3-letter token at the start of the label, case-insensitive, e.g. "RUB groceries" or "rub groceries"
     // Group 1 = currency code, Group 2 = remainder label (may be absent when only currency given)
     [GeneratedRegex(
         pattern: @"^([A-Z]{3})(?:\s+(.+))?$",
-        options: RegexOptions.None,
+        options: RegexOptions.IgnoreCase,
         cultureName: "")]
     private static partial Regex CurrencyPrefixPattern();
 
@@ -101,7 +101,7 @@ public sealed partial class RegexMessageParser
             if (string.IsNullOrEmpty(remainder))
                 return null; // currency token with no label
 
-            currency = currencyMatch.Groups[1].Value;
+            currency = currencyMatch.Groups[1].Value.ToUpperInvariant();
             label = remainder;
         }
         else

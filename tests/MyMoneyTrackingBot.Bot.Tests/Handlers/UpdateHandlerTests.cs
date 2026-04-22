@@ -304,6 +304,29 @@ public sealed class UpdateHandlerTests
     }
 
     [Fact]
+    public async Task Handle_PlainTextMessageWithLowercaseCurrency_PassesUppercaseCurrencyToApi()
+    {
+        var update = BuildUpdate(
+            userId: 100L,
+            chatId: 999L,
+            chatType: ChatType.Private,
+            text: "100 rub taxi");
+
+        await this.sut.Handle(
+            update: update,
+            ct: CancellationToken.None);
+
+        await this.apiClient
+            .Received(1)
+            .RecordPurchase(
+                request: Arg.Is<RecordPurchaseRequest>(
+                    r => r.Amount == 100m
+                      && r.Currency == "RUB"
+                      && r.Label == "taxi"),
+                ct: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_PlainTextMessage_RepliesWithConfirmation()
     {
         var update = BuildUpdate(
